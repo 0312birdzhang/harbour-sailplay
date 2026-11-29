@@ -4,8 +4,8 @@ from .navigation import route_update, maneuver_information
 from .navigationadapter import meters, organicmaps_snapshot
 
 # Navigation1 maneuver names use the receiver vocabulary verified with DiPlay.
-MANEUVERS = {'unknown': 0, 'continue': 3, 'slight-right': 2, 'turn-right': 48,
-             'sharp-right': 14, 'slight-left': 1, 'turn-left': 47, 'sharp-left': 13,
+MANEUVERS = {'unknown': 0, 'continue': 3, 'slight-right': 14, 'turn-right': 2,
+             'sharp-right': 48, 'slight-left': 13, 'turn-left': 1, 'sharp-left': 47,
              'uturn': 4, 'roundabout-enter': 6, 'roundabout-exit': 7,
              'roundabout-continue': 6, 'arrive': 10, 'exit-left': 13, 'exit-right': 14}
 

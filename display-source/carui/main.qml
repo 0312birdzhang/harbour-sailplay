@@ -581,5 +581,11 @@ Window {
         width: root.width - x - 180; height: 66; radius: 16; color: carPalette.notice
         Text { anchors.centerIn: parent; text: root.notice; color: carPalette.text; font.pixelSize: 28 }
     }
+    Loader {
+        id: callBannerLoader
+        anchors.fill: parent
+        z: 200
+        source: "IncomingCallBanner.qml"
+    }
     }
 }

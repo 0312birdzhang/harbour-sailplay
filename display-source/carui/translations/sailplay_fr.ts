@@ -694,6 +694,13 @@ Lancez la musique sur votre téléphone</translation>
     <message><source>Repeat list</source><translation>Répéter la liste</translation></message>
     <message><source>Shuffle</source><translation>Lecture aléatoire</translation></message>
     <message><source>Sequential</source><translation>Dans l’ordre</translation></message>
+    <message><source>Unknown caller</source><translation>Appelant inconnu</translation></message>
+    <message><source>Incoming call</source><translation>Appel entrant</translation></message>
+    <message><source>Dialing…</source><translation>Numérotation…</translation></message>
+    <message><source>On hold</source><translation>En attente</translation></message>
+    <message><source>In call</source><translation>En cours</translation></message>
+    <message><source>Decline</source><translation>Refuser</translation></message>
+    <message><source>End</source><translation>Raccrocher</translation></message>
   </context>
   <context>
     <name>CarUiController</name>

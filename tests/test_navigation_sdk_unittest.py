@@ -183,7 +183,7 @@ class NavigationAdapterTests(unittest.TestCase):
     def test_neutral_provider_encodes_meters_and_driving_side(self):
         self.snapshot['navigation']['drivingSide'] = 'left'
         maneuver, route = [{item.id: item.payload for item in frame.parameters()} for frame in self.frames()]
-        self.assertEqual(maneuver[3], bytes([47]))
+        self.assertEqual(maneuver[3], bytes([1]))
         self.assertEqual(maneuver[8], b'\x01')
         self.assertEqual(int.from_bytes(route[10], 'big'), 200)
         self.assertEqual(route[11], b'200\0')

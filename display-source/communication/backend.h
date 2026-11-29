@@ -8,9 +8,13 @@
 class CommunicationBackend : public QObject
 {
     Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.sailplay.System.Phone")
 public:
     CommunicationBackend(const QString &kind, QObject *models, QObject *parent = nullptr);
     bool start();
+
+public slots:
+    Q_SCRIPTABLE QString lookupContact(const QString &number) const;
 
 private slots:
     void invalidate();

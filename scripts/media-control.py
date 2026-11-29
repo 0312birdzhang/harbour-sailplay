@@ -202,6 +202,13 @@ def main():
         import dbus
         print(json.dumps(now_playing_snapshot(dbus.SessionBus(), dbus.Interface), ensure_ascii=False), flush=True)
         return
+    if action in ('PhoneButton', 'PhoneHangup', 'PhoneMute'):
+        import dbus
+        bus = dbus.SessionBus()
+        obj = bus.get_object('com.sailplay.CarUI', '/com/sailplay/CarUI')
+        dbus.Interface(obj, 'com.sailplay.CarUI').handlePhoneKey(action, timeout=2)
+        print('{} delivered to com.sailplay.CarUI'.format(action), flush=True)
+        return
     if action not in ('Play','Pause','PlayPause','Next','Previous','PausePlaying','ResumePreferred','PlayExclusive'):raise ValueError('invalid media action')
     import dbus
     bus = dbus.SessionBus()

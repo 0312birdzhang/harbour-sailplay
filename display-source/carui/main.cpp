@@ -1606,8 +1606,32 @@ public:
         emit currentAppChanged();
     }
 
+public slots:
+    Q_SCRIPTABLE void handlePhoneKey(const QString &action)
+    {
+        qInfo("carui: phone key action=%s\n", qPrintable(action));
+        emit phoneKeyPressed(action);
+    }
+
+public:
+    Q_INVOKABLE QString lookupContactName(const QString &number) const
+    {
+        if (number.trimmed().isEmpty()) return QString();
+        QDBusMessage request = QDBusMessage::createMethodCall(
+            QStringLiteral("org.sailplay.System.Phone"),
+            QStringLiteral("/org/sailplay/System/Phone"),
+            QStringLiteral("org.sailplay.System.Phone"),
+            QStringLiteral("lookupContact"));
+        request << number;
+        const QDBusMessage reply = QDBusConnection::sessionBus().call(request, QDBus::Block, 500);
+        if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty())
+            return reply.arguments().first().toString();
+        return QString();
+    }
+
 signals:
     void communicationPermissionsFinished(bool successful);
+    void phoneKeyPressed(const QString &action);
     void playerLyricsAvailable(const QString &key, const QVariantList &rows, int offsetMs, const QString &plainText);
     void playerPlaybackFinished(const QString &service, bool success);
     void playerQueueAvailable(const QString &service, const QVariantList &items, int index, const QString &revision, bool loading, bool error);
@@ -2159,6 +2183,9 @@ Q_DECL_EXPORT int main(int argc, char **argv)
     CarUiController controller(nullptr, !mobileSettings);
     QTimer shutdownTimer;
     if (!mobileSettings) {
+        QDBusConnection::sessionBus().registerService(QStringLiteral("com.sailplay.CarUI"));
+        QDBusConnection::sessionBus().registerObject(QStringLiteral("/com/sailplay/CarUI"),
+            &controller, QDBusConnection::ExportScriptableSlots);
         ::signal(SIGTERM, requestUiStop);
         ::signal(SIGINT, requestUiStop);
         QObject::connect(&shutdownTimer, &QTimer::timeout, &app, [&app]() {

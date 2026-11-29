@@ -694,6 +694,13 @@ Start music on your phone</source>
     <message><source>Repeat list</source><translation>Повтор списка</translation></message>
     <message><source>Shuffle</source><translation>В случайном порядке</translation></message>
     <message><source>Sequential</source><translation>По порядку</translation></message>
+    <message><source>Unknown caller</source><translation>Неизвестный номер</translation></message>
+    <message><source>Incoming call</source><translation>Входящий вызов</translation></message>
+    <message><source>Dialing…</source><translation>Набор номера…</translation></message>
+    <message><source>On hold</source><translation>На удержании</translation></message>
+    <message><source>In call</source><translation>Разговор</translation></message>
+    <message><source>Decline</source><translation>Отклонить</translation></message>
+    <message><source>End</source><translation>Завершить</translation></message>
   </context>
   <context>
     <name>CarUiController</name>

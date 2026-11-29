@@ -4,7 +4,11 @@ import queue
 import subprocess
 import threading
 
-ACTIONS={0xb0:'Play',0xb1:'Pause',0xb5:'Next',0xb6:'Previous',0xb7:'Pause',0xcd:'PlayPause'}
+ACTIONS={
+    (12,0xb0):'Play',(12,0xb1):'Pause',(12,0xb5):'Next',(12,0xb6):'Previous',(12,0xb7):'Pause',(12,0xcd):'PlayPause',
+    # Telephony page (0x0B): steering-wheel phone / hook / drop / mute keys.
+    (11,0x20):'PhoneButton',(11,0x21):'PhoneButton',(11,0x26):'PhoneHangup',(11,0x2f):'PhoneMute',
+}
 MARKER='/run/sailplay-media-active'
 
 def consumer_layout(descriptor):
@@ -35,7 +39,7 @@ def consumer_layout(descriptor):
                 if size>32 or count>256:raise ValueError('oversized HID media field')
                 offset=offsets.get(report,0)
                 if low is not None and high is not None:usages.extend((page,u) for u in range(low,min(high,low+255)+1))
-                if not value&1 and page==12 and any(u in ACTIONS for pg,u in usages if pg==12):
+                if not value&1 and any((pg,u) in ACTIONS for pg,u in usages):
                     layouts.setdefault(report,[]).append((offset,size,count,bool(value&2),minimum,tuple(usages)))
                 offsets[report]=offset+size*count
             usages=[];low=high=None
@@ -50,7 +54,7 @@ def pressed_usages(layouts,data):
         for index in range(count):
             value=(bits>>(offset+size*index))&((1<<size)-1)
             usage=usages[min(index,len(usages)-1)] if variable else usages[value-minimum] if 0<=value-minimum<len(usages) else None
-            if usage and usage[0]==12 and usage[1] in ACTIONS and (not variable or value):pressed.add(usage[1])
+            if usage and usage in ACTIONS and (not variable or value):pressed.add(usage)
     return pressed
 
 class MediaKeys:
@@ -78,7 +82,7 @@ class MediaKeys:
         data=bytes(value.get('hidReport',b''));now=pressed_usages(self.layouts[key],data)
         for usage in sorted(now-self.pressed.get(key,set())):
             action=ACTIONS[usage]
-            print('Media HID uuid={} report={} usage=0x{:x} action={}'.format(key,data.hex(),usage,action),flush=True)
+            print('Media HID uuid={} report={} page=0x{:x} usage=0x{:x} action={}'.format(key,data.hex(),usage[0],usage[1],action),flush=True)
             try:self.pending.put_nowait(action)
             except queue.Full:print('Media control queue full',flush=True)
         self.pressed[key]=now

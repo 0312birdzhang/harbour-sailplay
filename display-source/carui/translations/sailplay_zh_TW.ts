@@ -698,6 +698,13 @@ Start music on your phone</source>
     <message><source>Repeat list</source><translation>列表循環</translation></message>
     <message><source>Shuffle</source><translation>隨機播放</translation></message>
     <message><source>Sequential</source><translation>順序播放</translation></message>
+    <message><source>Unknown caller</source><translation>未知來電</translation></message>
+    <message><source>Incoming call</source><translation>來電</translation></message>
+    <message><source>Dialing…</source><translation>正在撥號…</translation></message>
+    <message><source>On hold</source><translation>通話保留</translation></message>
+    <message><source>In call</source><translation>通話中</translation></message>
+    <message><source>Decline</source><translation>拒接</translation></message>
+    <message><source>End</source><translation>掛斷</translation></message>
   </context>
   <context>
     <name>CarUiController</name>

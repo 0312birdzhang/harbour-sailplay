@@ -152,9 +152,43 @@ bool CommunicationBackend::start()
     const QString service = QStringLiteral("org.sailplay.System.")
         + (m_kind == QStringLiteral("phone") ? QStringLiteral("Phone") : QStringLiteral("Messages"));
     if (!QDBusConnection::sessionBus().registerService(service) || !m_provider->start()) return false;
+    if (m_kind == QStringLiteral("phone"))
+        QDBusConnection::sessionBus().registerObject(QStringLiteral("/org/sailplay/System/Phone"),
+            this, QDBusConnection::ExportScriptableSlots);
     m_idle.start();
     refresh();
     return true;
+}
+
+QString CommunicationBackend::lookupContact(const QString &number) const
+{
+    auto digitsOnly = [](const QString &s) {
+        QString out;
+        out.reserve(s.size());
+        for (const QChar &ch : s)
+            if (ch.isDigit()) out.append(ch);
+        return out;
+    };
+    const QString target = digitsOnly(number);
+    if (target.isEmpty()) return QString();
+    auto *model = qobject_cast<QAbstractItemModel *>(m_models->property("contacts").value<QObject *>());
+    if (!model || !model->property("populated").toBool()) return QString();
+    for (int row = 0; row < model->rowCount(); ++row) {
+        const QStringList numbers = role(model, row, "phoneNumbers").toStringList();
+        for (const QString &entry : numbers) {
+            const QString candidate = digitsOnly(entry);
+            if (candidate.isEmpty()) continue;
+            const bool matched = candidate == target
+                || (target.size() >= 7 && candidate.endsWith(target.right(7)))
+                || (candidate.size() >= 7 && target.endsWith(candidate.right(7)));
+            if (matched) {
+                const QString name = (role(model, row, "primaryName").toString() + QLatin1Char(' ')
+                    + role(model, row, "secondaryName").toString()).trimmed();
+                if (!name.isEmpty()) return name;
+            }
+        }
+    }
+    return QString();
 }
 
 QVariant CommunicationBackend::callModels(const char *method, const QVariantList &arguments) const
