@@ -3,8 +3,7 @@
 This document collects implementation status, source layout and the development
 notes previously embedded in the README. Version notes describe observations at
 the time of each change; older limitations and settings may have been superseded.
-See [WIRELESS.md](WIRELESS.md) for wireless implementation details and
-[connman-patches/README.md](connman-patches/README.md) for the separate ConnMan fix.
+See [WIRELESS.md](WIRELESS.md) for wireless implementation details.
 
 ## Current status
 
@@ -78,7 +77,6 @@ Version 55 uses capped CRF 20 encoding, adaptive quantization, deblocking and eq
 - `display-source/`: Qt Quick car launcher, tablet settings app, compositor and x264 capture source, derived from Sailife/Imira.
 - `rpm/`: standalone RPM packaging and systemd service.
 - `tests/`: protocol and connection-lifecycle tests.
-- `connman-patches/`: ConnMan source patch and version-restricted fix packaging.
 
 ## Historical development notes
 
