@@ -529,6 +529,7 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
     feedback = None
     ended_audio = None
     call_audio = None
+    telephony_audio = None
     mobile_data = None
     commands = None
     screen = None
@@ -648,6 +649,10 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             audio_stream=next(s for s in plistlib.loads(audio_body)['streams'] if s['type']==audio.description()['type'])
             audio.start(audio_stream,client.sock.sock.getpeername())
             if media:media.started()
+            if live:
+                from .telephony import TelephonyAudio
+                telephony_audio = TelephonyAudio(client, shared, info, modes, mode_lock, audio, duck)
+                telephony_audio.start()
         packet_profile = screen_packet_profile(info)
         print('Screen packet profile={}'.format(packet_profile),flush=True)
         encoder = ScreenEncoder(shared,stream_id,packet_profile)
@@ -719,6 +724,8 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
         if media:media.close()
         if power:
             power.close()
+        if telephony_audio:
+            telephony_audio.close()
         if call_audio:
             call_audio.close()
         if mobile_data:
