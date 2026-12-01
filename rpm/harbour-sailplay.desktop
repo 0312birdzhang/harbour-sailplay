@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=Sailplay
-Comment=Choose apps for the CarPlay display
-Comment[zh_CN]=选择车机主页显示的应用
-Comment[zh_TW]=選擇車機主畫面顯示的應用程式
-Comment[de]=Apps für das CarPlay-Display auswählen
-Comment[fr]=Choisir les applications de l’écran CarPlay
-Comment[ru]=Выбор приложений для экрана CarPlay
+Comment=Wireless CarPlay and Android Auto projection for SailfishOS
+Comment[zh_CN]=SailfishOS 无线 CarPlay 与 Android Auto 车机投屏
+Comment[zh_TW]=SailfishOS 無線 CarPlay 與 Android Auto 車機投屏
+Comment[de]=Drahtlose CarPlay- und Android-Auto-Projektion für SailfishOS
+Comment[fr]=Projection sans fil CarPlay et Android Auto pour SailfishOS
+Comment[ru]=Беспроводная проекция CarPlay и Android Auto для SailfishOS
 Icon=harbour-sailplay
 Exec=/usr/bin/invoker --type=silica-qt5 -s -n -d 5 /opt/sailplay/carui/carui /opt/sailplay/carui/mobile-settings.qml
 X-Nemo-Application-Type=silica-qt5
