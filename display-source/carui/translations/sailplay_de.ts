@@ -701,6 +701,7 @@ Musik auf dem Telefon starten</translation>
     <message><source>In call</source><translation>Im Gespräch</translation></message>
     <message><source>Decline</source><translation>Ablehnen</translation></message>
     <message><source>End</source><translation>Auflegen</translation></message>
+    <message><source>Logs are saved in %1</source><translation>Protokolle werden in %1 gespeichert</translation></message>
   </context>
   <context>
     <name>CarUiController</name>

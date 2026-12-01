@@ -96,6 +96,15 @@ Page {
                 }
             }
             Label {
+                objectName: "sailplayLoggingPathHint"
+                visible: aboutPage.diagnosticsUnlocked
+                x: Theme.horizontalPageMargin; width: parent.width - 2 * x
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.secondaryColor
+                text: qsTranslate("Sailplay", "Logs are saved in %1").arg("/var/lib/sailplay/logs")
+            }
+            Label {
                 id: diagnosticError
                 visible: aboutPage.diagnosticsUnlocked && text.length > 0
                 x: Theme.horizontalPageMargin; width: parent.width - 2 * x

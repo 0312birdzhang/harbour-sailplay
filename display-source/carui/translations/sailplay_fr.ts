@@ -701,6 +701,7 @@ Lancez la musique sur votre téléphone</translation>
     <message><source>In call</source><translation>En cours</translation></message>
     <message><source>Decline</source><translation>Refuser</translation></message>
     <message><source>End</source><translation>Raccrocher</translation></message>
+    <message><source>Logs are saved in %1</source><translation>Les journaux sont enregistrés dans %1</translation></message>
   </context>
   <context>
     <name>CarUiController</name>

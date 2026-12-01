@@ -705,6 +705,7 @@ Start music on your phone</source>
     <message><source>In call</source><translation>通话中</translation></message>
     <message><source>Decline</source><translation>拒接</translation></message>
     <message><source>End</source><translation>挂断</translation></message>
+    <message><source>Logs are saved in %1</source><translation>日志保存在 %1</translation></message>
   </context>
   <context>
     <name>CarUiController</name>
