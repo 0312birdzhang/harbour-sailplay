@@ -32,6 +32,7 @@
 #include <QDBusPendingCallWatcher>
 #include <functional>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <signal.h>
 #include <cerrno>
