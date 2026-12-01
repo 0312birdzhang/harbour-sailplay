@@ -3,6 +3,7 @@ import os
 import queue
 import subprocess
 import threading
+import time
 
 ACTIONS={
     (12,0xb0):'Play',(12,0xb1):'Pause',(12,0xb5):'Next',(12,0xb6):'Previous',(12,0xb7):'Pause',(12,0xcd):'PlayPause',
@@ -59,7 +60,7 @@ def pressed_usages(layouts,data):
 
 class MediaKeys:
     def __init__(self,devices):
-        self.layouts={};self.pressed={};self.active=False
+        self.layouts={};self.pressed={};self.active=False;self.last_resumed_at=0.0
         for device in devices:
             try:layout=consumer_layout(bytes(device.get('hidDescriptor',b'')))
             except (ValueError,IndexError):continue
@@ -111,7 +112,10 @@ class MediaKeys:
                 # The background player can register after the audio channel.
                 # Retry only until a player accepts Play, never toggle playback.
                 for _ in range(15):
-                    if self.stop.is_set() or self.call(action):break
+                    if self.stop.is_set():break
+                    if self.call(action):
+                        self.last_resumed_at=time.monotonic()
+                        break
                     if self.stop.wait(.5):break
             else:self.call(action)
     def started(self):
@@ -122,6 +126,8 @@ class MediaKeys:
     def close(self):
         self.stop.set();self.thread.join(4.5)
         if self.active:
-            self.call('PausePlaying')
+            if not self.call('PausePlaying') and time.monotonic() - self.last_resumed_at < 3.0:
+                time.sleep(0.4)
+                self.call('PausePlaying')
             try:os.unlink(MARKER)
             except FileNotFoundError:pass

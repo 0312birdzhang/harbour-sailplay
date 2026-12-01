@@ -647,7 +647,6 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             if audio_status!=200:raise RuntimeError('audio SETUP rejected')
             audio_stream=next(s for s in plistlib.loads(audio_body)['streams'] if s['type']==audio.description()['type'])
             audio.start(audio_stream,client.sock.sock.getpeername())
-            if media:media.started()
         packet_profile = screen_packet_profile(info)
         print('Screen packet profile={}'.format(packet_profile),flush=True)
         encoder = ScreenEncoder(shared,stream_id,packet_profile)
@@ -699,6 +698,7 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             if count==1:
                 print('Screen first IDR sent',flush=True)
                 checkpoint('first-video-frame-sent')
+                if audio and media:media.started()
             now=time.monotonic()
             if not live and now-last_keepalive>=1:
                 video.sendall(struct.pack('<IB',0,2)+bytes(123))
