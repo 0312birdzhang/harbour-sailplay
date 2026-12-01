@@ -23,7 +23,19 @@ Item {
     clip: true
 
     function plain(value) { return (value || "").replace(/[\r\n\u2028\u2029]+/g, " ") }
-    function imageSource(value) { return !value ? "" : value.charAt(0) === "/" ? "file://" + value : value }
+    function imageSource(value) {
+        if (!value || typeof value !== "string") return ""
+        var trimmed = value.trim()
+        if (trimmed.indexOf("image://") === 0 || trimmed.indexOf("qrc:/") === 0) return trimmed
+        var path = trimmed
+        if (path.indexOf("file://") === 0) path = path.slice(7)
+        if (path.charAt(0) !== "/" || path.indexOf("..") !== -1) return ""
+        var allowed = ["/usr/share/icons/", "/usr/share/themes/", "/usr/share/pixmaps/", "/opt/sailplay/"]
+        for (var i = 0; i < allowed.length; ++i) {
+            if (path.indexOf(allowed[i]) === 0) return "file://" + path
+        }
+        return ""
+    }
     function tint(colour, alpha) { return Qt.rgba(colour.r, colour.g, colour.b, alpha) }
     function lit(row) { return row.playback === "playing" || (currentId !== "" && row.id === currentId) }
 

@@ -7,14 +7,8 @@ Temporarily changes the projected layout and restores it in finally.
 """
 import os,time,json,subprocess,struct,math
 from pathlib import Path
-commands=Path('/tmp/imira-touch')
-lines=commands.read_text().splitlines() if commands.exists() else []
-layout='H';shown=''
-for line in lines:
- if line=='H' or line.startswith('H '):layout='H';shown=''
- elif line.startswith('D '):layout=line;shown=''
- elif line.startswith('S '):shown=line
-restore=layout+'\n'+(shown+'\n' if shown else '')
+commands=Path(os.environ.get('XDG_RUNTIME_DIR','/run/user/100000'))/'imira-touch'
+restore='H\n'
 deadline=time.monotonic()+30
 while not Path('/dev/shm/imira-comp-fb').exists() or not Path('/run/user/100000/imira-comp-0').exists():
  if time.monotonic()>deadline:raise RuntimeError('projected compositor is not running')

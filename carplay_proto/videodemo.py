@@ -218,18 +218,24 @@ class DemoEvents:
 
 class UiCommands:
     """Session-owned pipe accepting only the fixed OEM-screen action."""
-    def __init__(self, path='/tmp/sailplay-ui-command'):
+    def __init__(self, path='/run/sailplay/sailplay-ui-command'):
+        from .display import RUNTIME_DIR, ensure_runtime_dir
         self.path = path
         self.fd = self.writer = None
         self.buffer = b''
         self.resume = threading.Event()
+        gid = -1
+        if os.path.dirname(path) == RUNTIME_DIR:
+            _, gid = ensure_runtime_dir(RUNTIME_DIR)
         if os.path.lexists(path):
             old = os.lstat(path)
             if not stat.S_ISFIFO(old.st_mode) or old.st_uid != os.geteuid():
                 raise RuntimeError('unsafe UI command path')
             os.unlink(path)
-        os.mkfifo(path, 0o622)
-        os.chmod(path, 0o622)
+        os.mkfifo(path, 0o620)
+        if gid >= 0:
+            os.chown(path, os.geteuid(), gid)
+        os.chmod(path, 0o620)
         self.fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
         self.writer = os.open(path, os.O_WRONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
         self.identity = os.fstat(self.fd).st_ino

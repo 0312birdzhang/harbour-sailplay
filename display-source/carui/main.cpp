@@ -426,25 +426,72 @@ static qint64 rendererProcessId(qint64 supervisor, const QByteArray &started, co
     return 0;
 }
 
+static QStringList splitCommandLine(const QString &line)
+{
+    QStringList args;
+    QString current;
+    bool inSingle = false, inDouble = false, escaped = false;
+    for (int i = 0; i < line.size(); ++i) {
+        const QChar c = line.at(i);
+        if (escaped) {
+            current.append(c);
+            escaped = false;
+        } else if (c == QLatin1Char('\\') && !inSingle) {
+            escaped = true;
+        } else if (c == QLatin1Char('\'') && !inDouble) {
+            inSingle = !inSingle;
+        } else if (c == QLatin1Char('"') && !inSingle) {
+            inDouble = !inDouble;
+        } else if (c.isSpace() && !inSingle && !inDouble) {
+            if (!current.isEmpty()) {
+                args.append(current);
+                current.clear();
+            }
+        } else {
+            current.append(c);
+        }
+    }
+    if (!current.isEmpty())
+        args.append(current);
+    return args;
+}
+
 static qint64 launchApp(const QString &appId, const QString &exec)
 {
-    QString cmd = QStringLiteral(
-        "QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=imira-comp-0 "
-        "QT_IM_MODULE=Maliit MALIIT_SERVER_ADDRESS=unix:path=/run/user/100000/sailplay-maliit/socket SAILPLAY_NAVIGATION_EXPORT=1 "
-        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/100000/dbus/"
-        "user_bus_socket ");
-    cmd += QStringLiteral("CARLIFE_APP_KEY=") + appKey(appId)
-           + QStringLiteral(" exec ") + exec;
-    if (appId == QLatin1String("jolla-mediaplayer")) {
-        cmd = QStringLiteral("if python3 /opt/sailplay/scripts/prepare-media-compat.py; then ")
-            + QStringLiteral("export QML2_IMPORT_PATH=\"$HOME/.cache/sailplay/qml\"; fi; ") + cmd;
+    const QStringList argv = splitCommandLine(exec);
+    if (argv.isEmpty())
+        return 0;
+
+    QStringList qmlPaths;
+    const QString home = QString::fromLocal8Bit(qgetenv("HOME"));
+    if (QProcess::execute(QStringLiteral("/usr/bin/python3"),
+                          QStringList() << QStringLiteral("/opt/sailplay/scripts/prepare-viewport-compat.py")) == 0) {
+        qmlPaths.append(home + QStringLiteral("/.cache/sailplay/viewport-qml"));
     }
-    cmd = QStringLiteral("if python3 /opt/sailplay/scripts/prepare-viewport-compat.py; then "
-        "export QML2_IMPORT_PATH=\"$HOME/.cache/sailplay/viewport-qml${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}\"; fi; ") + cmd;
+    if (appId == QLatin1String("jolla-mediaplayer") &&
+        QProcess::execute(QStringLiteral("/usr/bin/python3"),
+                          QStringList() << QStringLiteral("/opt/sailplay/scripts/prepare-media-compat.py")) == 0) {
+        qmlPaths.append(home + QStringLiteral("/.cache/sailplay/qml"));
+    }
+    const QString existingQml = QString::fromLocal8Bit(qgetenv("QML2_IMPORT_PATH"));
+    if (!existingQml.isEmpty())
+        qmlPaths.append(existingQml);
+
+    QStringList envArgs;
+    envArgs << QStringLiteral("QT_QPA_PLATFORM=wayland")
+            << QStringLiteral("WAYLAND_DISPLAY=imira-comp-0")
+            << QStringLiteral("QT_IM_MODULE=Maliit")
+            << QStringLiteral("MALIIT_SERVER_ADDRESS=unix:path=/run/user/100000/sailplay-maliit/socket")
+            << QStringLiteral("SAILPLAY_NAVIGATION_EXPORT=1")
+            << QStringLiteral("DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/100000/dbus/user_bus_socket")
+            << (QStringLiteral("CARLIFE_APP_KEY=") + appKey(appId));
+    if (!qmlPaths.isEmpty())
+        envArgs << (QStringLiteral("QML2_IMPORT_PATH=") + qmlPaths.join(QLatin1Char(':')));
+    envArgs << QStringLiteral("--");
+    envArgs << argv;
+
     qint64 pid = 0;
-    QProcess::startDetached(QStringLiteral("/bin/sh"),
-                            QStringList() << QStringLiteral("-c") << cmd,
-                            QString(), &pid);
+    QProcess::startDetached(QStringLiteral("/usr/bin/env"), envArgs, QString(), &pid);
     // /proc/PID/environ can be inaccessible to a setgid compositor. Publish
     // a per-launch key tied to the process start time, so reused PIDs cannot
     // inherit a stale application identity.
@@ -1341,7 +1388,7 @@ public:
     Q_INVOKABLE void returnToCar()
     {
         // Never block the GUI when no media session owns the command pipe.
-        int fd = ::open("/tmp/sailplay-ui-command", O_WRONLY | O_NONBLOCK | O_NOFOLLOW);
+        int fd = ::open("/run/sailplay/sailplay-ui-command", O_WRONLY | O_NONBLOCK | O_NOFOLLOW);
         if (fd < 0) {
             qInfo("carui: return-to-car pipe open failed errno=%d\n", errno);
             return;
@@ -2104,11 +2151,20 @@ private:
 
     void writeCmd(const QString &cmd)
     {
-        FILE *tf = fopen("/tmp/imira-touch", "a");
-        if (tf) {
-            fprintf(tf, "%s\n", cmd.toUtf8().constData());
-            fclose(tf);
+        QByteArray runtime = qgetenv("XDG_RUNTIME_DIR");
+        if (runtime.isEmpty())
+            runtime = QByteArray("/run/user/") + QByteArray::number(static_cast<qulonglong>(::geteuid()));
+        const QByteArray path = runtime + "/imira-touch";
+        const int fd = ::open(path.constData(), O_WRONLY | O_NONBLOCK | O_NOFOLLOW);
+        if (fd < 0)
+            return;
+        struct stat st;
+        if (::fstat(fd, &st) == 0 && S_ISFIFO(st.st_mode) && st.st_uid == ::geteuid()) {
+            const QByteArray payload = cmd.toUtf8() + '\n';
+            const ssize_t ignored = ::write(fd, payload.constData(), size_t(payload.size()));
+            Q_UNUSED(ignored);
         }
+        ::close(fd);
     }
 
     // H <name>: hide the app on screen (named so the compositor can tell

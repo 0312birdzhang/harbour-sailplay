@@ -207,17 +207,30 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
     handover_retry = HandoverRetry(media_active, retry_handover, established=media_established)
 
     def write_session(start):
-        descriptor = os.open(session_out, os.O_WRONLY | os.O_CREAT |
-                             os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-        os.fchmod(descriptor, 0o600)
-        with os.fdopen(descriptor, 'w') as output:
-            session_data = start.as_dict()
-            session_data['device_name'] = local_name
-            session_data['bluetooth_address'] = local_address
-            session_data['head_unit'] = dict(head_unit_identity)
-            if bluetooth_device:
-                session_data['bluetooth_device'] = bluetooth_device
-            json.dump(session_data, output)
+        import tempfile
+        from carplay_proto.display import RUNTIME_DIR, ensure_runtime_dir
+        parent = os.path.dirname(os.path.abspath(session_out))
+        if parent == RUNTIME_DIR:
+            ensure_runtime_dir(RUNTIME_DIR)
+        descriptor, temp_path = tempfile.mkstemp(prefix='.sailplay-session-', dir=parent)
+        try:
+            os.fchmod(descriptor, 0o600)
+            with os.fdopen(descriptor, 'w') as output:
+                session_data = start.as_dict()
+                session_data['device_name'] = local_name
+                session_data['bluetooth_address'] = local_address
+                session_data['head_unit'] = dict(head_unit_identity)
+                if bluetooth_device:
+                    session_data['bluetooth_device'] = bluetooth_device
+                json.dump(session_data, output)
+                output.flush()
+            os.replace(temp_path, session_out)
+        except BaseException:
+            try:
+                os.unlink(temp_path)
+            except OSError:
+                pass
+            raise
 
     def start_handover(trigger):
         nonlocal handover_started, handover_command

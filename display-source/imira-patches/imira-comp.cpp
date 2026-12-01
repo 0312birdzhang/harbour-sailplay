@@ -345,17 +345,37 @@ private:
                 qPrintable(app.name), qPrintable(app.exec));
         // Env that a TV app needs; everything else is inherited from us.
         // Use the display-scoped Maliit peer, never the phone keyboard.
-        QString cmd = QStringLiteral(
-            "QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=imira-comp-0 "
-            "QT_IM_MODULE=Maliit MALIIT_SERVER_ADDRESS=unix:path=/run/user/100000/sailplay-maliit/socket "
-            "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/100000/dbus/"
-            "user_bus_socket ");
+        QStringList envArgs;
+        envArgs << QStringLiteral("QT_QPA_PLATFORM=wayland")
+                << QStringLiteral("WAYLAND_DISPLAY=imira-comp-0")
+                << QStringLiteral("QT_IM_MODULE=Maliit")
+                << QStringLiteral("MALIIT_SERVER_ADDRESS=unix:path=/run/user/100000/sailplay-maliit/socket")
+                << QStringLiteral("DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/100000/dbus/user_bus_socket");
         const QString extra = extraEnvFor(app.id);
-        if (!extra.isEmpty())
-            cmd += extra + QLatin1Char(' ');
-        cmd += QStringLiteral("exec ") + app.exec;
-        QProcess::startDetached(QStringLiteral("/bin/sh"),
-                                QStringList() << QStringLiteral("-c") << cmd);
+        if (!extra.isEmpty()) {
+            const QStringList pairs = extra.split(QLatin1Char(' '), QString::SkipEmptyParts);
+            for (const QString &pair : pairs) {
+                if (pair.contains(QLatin1Char('=')))
+                    envArgs << pair;
+            }
+        }
+        QStringList argv;
+        QString current;
+        bool inSingle = false, inDouble = false, escaped = false;
+        for (int i = 0; i < app.exec.size(); ++i) {
+            const QChar c = app.exec.at(i);
+            if (escaped) { current.append(c); escaped = false; }
+            else if (c == QLatin1Char('\\') && !inSingle) { escaped = true; }
+            else if (c == QLatin1Char('\'') && !inDouble) { inSingle = !inSingle; }
+            else if (c == QLatin1Char('"') && !inSingle) { inDouble = !inDouble; }
+            else if (c.isSpace() && !inSingle && !inDouble) {
+                if (!current.isEmpty()) { argv.append(current); current.clear(); }
+            } else { current.append(c); }
+        }
+        if (!current.isEmpty()) argv.append(current);
+        if (argv.isEmpty()) return;
+        envArgs << QStringLiteral("--") << argv;
+        QProcess::startDetached(QStringLiteral("/usr/bin/env"), envArgs);
     }
 
     QVector<App> m_apps;
@@ -1171,18 +1191,27 @@ public:
             }
         }
         if (identityChanged && m_dashboard) layoutDashboard();
-        QFile f(QStringLiteral("/tmp/imira-touch"));
-        if (!f.open(QIODevice::ReadOnly))
+        if (m_cmdFd < 0)
+            openCmdFifo();
+        if (m_cmdFd < 0)
             return;
-        const qint64 size = f.size();
-        if (size < m_cmdOff)
-            m_cmdOff = 0;   // file was truncated / recreated
-        if (size == m_cmdOff)
+        char buf[4096];
+        for (;;) {
+            const ssize_t n = ::read(m_cmdFd, buf, sizeof(buf));
+            if (n > 0) {
+                m_cmdBuf.append(buf, int(n));
+                if (m_cmdBuf.size() > 65536)
+                    m_cmdBuf = m_cmdBuf.right(4096);
+            } else {
+                break;
+            }
+        }
+        const int lastNl = m_cmdBuf.lastIndexOf('\n');
+        if (lastNl < 0)
             return;
-        f.seek(m_cmdOff);
-        const QByteArray data = f.readAll();
-        m_cmdOff += data.size();
-        const QList<QByteArray> lines = data.split('\n');
+        const QByteArray chunk = m_cmdBuf.left(lastNl);
+        m_cmdBuf.remove(0, lastNl + 1);
+        const QList<QByteArray> lines = chunk.split('\n');
         for (const QByteArray &line : lines) {
             const QByteArray t = line.trimmed();
             if (t.startsWith("D ")) {
@@ -1438,7 +1467,34 @@ private:
     QString m_dashboardMap, m_dashboardMusic;
     int m_nextContentZ = 10;
     quint64 m_hideSerial = 0;
-    qint64 m_cmdOff = 0;
+    static QByteArray cmdPath()
+    {
+        QByteArray runtime = qgetenv("XDG_RUNTIME_DIR");
+        if (runtime.isEmpty())
+            runtime = QByteArray("/run/user/") + QByteArray::number(static_cast<qulonglong>(::geteuid()));
+        return runtime + "/imira-touch";
+    }
+
+    void openCmdFifo()
+    {
+        const QByteArray path = cmdPath();
+        struct stat st;
+        if (::lstat(path.constData(), &st) == 0) {
+            if (!S_ISFIFO(st.st_mode) || st.st_uid != ::geteuid())
+                return;
+            ::unlink(path.constData());
+        }
+        if (::mkfifo(path.constData(), 0600) < 0)
+            return;
+        ::chmod(path.constData(), 0600);
+        m_cmdFd = ::open(path.constData(), O_RDONLY | O_NONBLOCK | O_NOFOLLOW);
+        if (m_cmdFd >= 0)
+            m_cmdWriterFd = ::open(path.constData(), O_WRONLY | O_NONBLOCK | O_NOFOLLOW);
+    }
+
+    int m_cmdFd = -1;
+    int m_cmdWriterFd = -1;
+    QByteArray m_cmdBuf;
     // Disconnect callbacks before derived members and base-owned surfaces die.
     QObject m_surfaceCallbacks;
 };

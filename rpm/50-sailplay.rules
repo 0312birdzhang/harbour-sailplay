@@ -1,13 +1,15 @@
 polkit.addRule(function(action, subject) {
+    if (!subject.active || !subject.local || subject.user !== "defaultuser") {
+        return;
+    }
     if (action.id === "org.freedesktop.systemd1.manage-units" &&
         action.lookup("unit") === "sailplay-reconnect.service" &&
-        action.lookup("verb") === "start" && subject.user === "defaultuser") {
+        action.lookup("verb") === "start") {
         return polkit.Result.YES;
     }
     if (action.id === "org.freedesktop.systemd1.manage-units" &&
         action.lookup("unit") === "sailplay.service" &&
-        ["start", "stop", "restart"].indexOf(action.lookup("verb")) >= 0 &&
-        subject.user === "defaultuser") {
+        ["start", "stop", "restart"].indexOf(action.lookup("verb")) >= 0) {
         return polkit.Result.YES;
     }
 });

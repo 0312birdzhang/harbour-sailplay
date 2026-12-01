@@ -1,11 +1,36 @@
 """Own a temporary Sailife compositor/UI/capture pipeline for projection."""
 import os
 import fcntl
+import pwd
 import re
 import select
 import signal
+import stat
 import subprocess
 import time
+
+RUNTIME_DIR = '/run/sailplay'
+
+
+def _defaultuser_gid():
+    try:
+        return pwd.getpwnam('defaultuser').pw_gid
+    except KeyError:
+        return -1
+
+
+def ensure_runtime_dir(path=RUNTIME_DIR):
+    """Create the root-owned runtime directory readable/searchable by defaultuser."""
+    if not os.path.lexists(path):
+        os.makedirs(path, mode=0o750, exist_ok=True)
+    info = os.lstat(path)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
+        raise RuntimeError('unsafe runtime directory: {}'.format(path))
+    gid = _defaultuser_gid()
+    if gid >= 0:
+        os.chown(path, os.geteuid(), gid)
+    os.chmod(path, 0o750)
+    return path, gid
 
 
 
@@ -99,7 +124,7 @@ def projected_apps(proc='/proc', workers=False):
                 env = dict(v.split(b'=', 1) for v in source.read().split(b'\0') if b'=' in v)
             if workers:
                 marker = env.get(b'SAILPLAY_DISPLAY_PIPELINE', b'')
-                if not re.fullmatch(rb'/tmp/sailplay-display-[0-9]+\.h264', marker):
+                if not re.fullmatch(rb'/run/sailplay/sailplay-display-[0-9]+\.h264', marker):
                     continue
                 with open(base + '/cmdline', 'rb') as source:
                     arguments = source.read().split(b'\0')
@@ -172,7 +197,7 @@ class DisplayPipeline:
         self.comp=None
         self.fd=None
         self.lock_fd=None
-        self.fifo='/tmp/sailplay-display-{}.h264'.format(os.getpid())
+        self.fifo=os.path.join(RUNTIME_DIR,'sailplay-display-{}.h264'.format(os.getpid()))
 
     def launch(self,name,command):
         from .runtime_logging import ProcessOutput
@@ -209,8 +234,16 @@ class DisplayPipeline:
         stop_projected_apps(workers=True)
         if not os.path.exists('/run/display/wayland-0'):
             raise RuntimeError('lipstick display unavailable')
-        os.mkfifo(self.fifo,0o666)
-        os.chmod(self.fifo,0o666)
+        _, gid = ensure_runtime_dir()
+        if os.path.lexists(self.fifo):
+            old = os.lstat(self.fifo)
+            if not stat.S_ISFIFO(old.st_mode) or old.st_uid != os.geteuid():
+                raise RuntimeError('unsafe display FIFO path')
+            os.unlink(self.fifo)
+        os.mkfifo(self.fifo,0o620)
+        if gid >= 0:
+            os.chown(self.fifo,os.geteuid(),gid)
+        os.chmod(self.fifo,0o620)
         self.fd=os.open(self.fifo,os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW)
         comp=self.comp=self.launch('comp','env XDG_RUNTIME_DIR=/run/user/100000 WAYLAND_DISPLAY=../../display/wayland-0 '
                          '/opt/sailplay/imira-comp --width {} --height {} --fps {}'.format(self.width,self.height,self.fps))

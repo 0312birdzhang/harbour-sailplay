@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import dbus
 from carplay_proto.rtspclient import connect
 
-with open('/tmp/sailplay-session.json') as stream:
+with open('/run/sailplay/sailplay-session.json') as stream:
     session = json.load(stream)
 manager = dbus.Interface(dbus.SystemBus().get_object('net.connman', '/'), 'net.connman.Manager')
 match = next((props for path, props in manager.GetServices() if props.get('Name') == session['ssid'] and props.get('State') in ('ready','online')), None)

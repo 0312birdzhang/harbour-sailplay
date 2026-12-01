@@ -46,7 +46,7 @@ def refresh_session(path, session):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--session', default='/tmp/sailplay-session.json')
+    parser.add_argument('--session', default='/run/sailplay/sailplay-session.json')
     parser.add_argument('--connect', action='store_true')
     parser.add_argument('--direct-passphrase', action='store_true')
     parser.add_argument('--forget-target', action='store_true')

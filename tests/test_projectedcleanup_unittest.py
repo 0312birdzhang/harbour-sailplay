@@ -39,7 +39,7 @@ class ProjectedCleanupTests(unittest.TestCase):
             kill.assert_not_called()
     def test_workers_require_a_pipeline_marker_and_matching_entry(self):
         with tempfile.TemporaryDirectory() as tmp:
-            marker = '/tmp/sailplay-display-500.h264'
+            marker = '/run/sailplay/sailplay-display-500.h264'
             fixtures = (
                 (101, marker, ['/opt/sailplay/imira-comp', '--width', '960']),
                 (102, marker, ['/opt/sailplay/carlife-capture', '--out', marker]),
@@ -57,9 +57,9 @@ class ProjectedCleanupTests(unittest.TestCase):
             self.assertEqual(projected_apps(tmp, workers=True), {101: '12345', 102: '12345', 103: '12345'})
     def test_private_input_method_is_cleaned_only_with_its_worker_identity(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for pid, marker, display in ((101, '/tmp/sailplay-display-500.h264', 'imira-comp-0'),
+            for pid, marker, display in ((101, '/run/sailplay/sailplay-display-500.h264', 'imira-comp-0'),
                                         (102, '', 'imira-comp-0'),
-                                        (103, '/tmp/sailplay-display-500.h264', '../../display/wayland-0')):
+                                        (103, '/run/sailplay/sailplay-display-500.h264', '../../display/wayland-0')):
                 process = Path(tmp) / str(pid)
                 process.mkdir()
                 (process / 'environ').write_bytes(('SAILPLAY_DISPLAY_PIPELINE=' + marker

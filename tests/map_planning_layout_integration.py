@@ -34,7 +34,7 @@ record=Path('/run/user/100000/sailplay-app-'+str(child.pid))
 try:
  st=Path('/proc/'+str(child.pid)+'/stat').read_text();record.write_text(env['CARLIFE_APP_KEY']+'\n'+st[st.rindex(')')+2:].split()[19]+'\n')
  def command(value):
-  with open('/tmp/imira-touch','a') as f:f.write(value+'\n')
+  with open(os.path.join(os.environ.get('XDG_RUNTIME_DIR','/run/user/100000'),'imira-touch'),'w') as f:f.write(value+'\n')
  def states():
   result=[]
   for line in logpath.read_text(errors='replace').splitlines():
