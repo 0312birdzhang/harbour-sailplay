@@ -27,8 +27,9 @@ Item {
         if (!value || typeof value !== "string") return ""
         var trimmed = value.trim()
         if (trimmed.indexOf("image://") === 0 || trimmed.indexOf("qrc:/") === 0) return trimmed
-        if (trimmed.indexOf("https://") === 0) {
-            var host = trimmed.slice(8).split(/[/?#]/)[0].toLowerCase()
+        if (trimmed.indexOf("https://") === 0 || trimmed.indexOf("http://") === 0) {
+            var schemeLen = trimmed.indexOf("https://") === 0 ? 8 : 7
+            var host = trimmed.slice(schemeLen).split(/[/?#]/)[0].toLowerCase()
             var hostOnly = host.indexOf("[") === 0 ? host : host.split(":")[0]
             if (!hostOnly || hostOnly === "localhost" || hostOnly === "[::1]"
                     || hostOnly.indexOf("127.") === 0 || hostOnly.indexOf("10.") === 0
