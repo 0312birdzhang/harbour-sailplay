@@ -702,6 +702,7 @@ Start music on your phone</source>
     <message><source>Decline</source><translation>Отклонить</translation></message>
     <message><source>End</source><translation>Завершить</translation></message>
     <message><source>Logs are saved in %1</source><translation>Журналы сохраняются в %1</translation></message>
+    <message><source>Disabling diagnostic logs</source><translation>Отключение журналов диагностики</translation></message>
   </context>
   <context>
     <name>CarUiController</name>

@@ -10,6 +10,7 @@ Page {
     function diagnosticTap() {
         diagnosticTapCount = Math.min(10, diagnosticTapCount + 1)
     }
+    RemorsePopup { id: loggingRemorse }
     SilicaFlickable {
         anchors.fill: parent
         contentHeight: content.height
@@ -90,9 +91,21 @@ Page {
                 automaticCheck: false
                 checked: carController.loggingEnabled
                 onClicked: {
-                    aboutPage.diagnosticTapCount = 10
-                    diagnosticError.text = carController.setLoggingEnabled(!checked) ? ""
-                        : qsTranslate("Sailplay", "Could not save diagnostic logging setting")
+                    if (checked) {
+                        loggingRemorse.execute(qsTranslate("Sailplay", "Disabling diagnostic logs"), function() {
+                            if (carController.setLoggingEnabled(false)) {
+                                diagnosticError.text = ""
+                                aboutPage.diagnosticTapCount = 0
+                            } else {
+                                diagnosticError.text = qsTranslate("Sailplay", "Could not save diagnostic logging setting")
+                            }
+                        })
+                    } else {
+                        loggingRemorse.cancel()
+                        aboutPage.diagnosticTapCount = 10
+                        diagnosticError.text = carController.setLoggingEnabled(true) ? ""
+                            : qsTranslate("Sailplay", "Could not save diagnostic logging setting")
+                    }
                 }
             }
             Label {
