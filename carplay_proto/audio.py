@@ -169,9 +169,19 @@ class AudioSender:
         print('Audio capture ready elapsedMs={:.1f} bufferedFrames={}'.format(
             (time.monotonic()-started)*1000,len(self.initial_pcm)//4),flush=True)
 
+    def _send_packet(self,build_packet):
+        with self.send_lock:
+            if self.torn_down:return 'skipped'
+            packet=build_packet()
+            try:
+                self.sock.send(packet)
+            except (TimeoutError,BlockingIOError):
+                return 'timeout'
+            return 'sent'
+
     def run(self):
         buf=getattr(self,'initial_pcm',b'');count=0;deadline=time.monotonic();last=time.monotonic();peak=0;capture_peak=0
-        last_read=last;last_send=None;read_gap=send_gap=0;resets=0
+        last_read=last;last_send=None;read_gap=send_gap=0;resets=0;send_timeouts=0;consecutive_timeouts=0
         try:
             while not self.stop.is_set():
                 if len(buf)<1408:
@@ -193,20 +203,25 @@ class AudioSender:
                     now=time.monotonic()
                     if deadline<now-.1:deadline=now;resets+=1
                     if self.stop.wait(max(0,deadline-now)):break
-                    with self.send_lock:
-                        if not self.torn_down:self.sock.send(self.encoder.packet(chunk))
+                    outcome=self._send_packet(lambda:self.encoder.packet(chunk))
+                    if outcome=='timeout':
+                        send_timeouts+=1;consecutive_timeouts+=1
+                        if consecutive_timeouts==1:print('Audio UDP send timed out; dropping packet and continuing',flush=True)
+                        if consecutive_timeouts>=20:raise TimeoutError('audio UDP send stalled')
+                    else:
+                        consecutive_timeouts=0
                     sent=time.monotonic()
                     if last_send is not None:send_gap=max(send_gap,sent-last_send)
                     last_send=sent;deadline+=352/48000;count+=1
                     if time.monotonic()-last>=10:
-                        print('Audio RTP packets={} peak={} capturePeak={} senderGain={} captureGapMs={:.1f} sendGapMs={:.1f} pacingResets={} bufferedFrames={}'.format(
-                            count,peak,capture_peak,gain,read_gap*1000,send_gap*1000,resets,len(buf)//4),flush=True)
-                        last=time.monotonic();peak=capture_peak=0;read_gap=send_gap=0;resets=0
+                        print('Audio RTP packets={} peak={} capturePeak={} senderGain={} captureGapMs={:.1f} sendGapMs={:.1f} pacingResets={} bufferedFrames={} sendTimeouts={}'.format(
+                            count,peak,capture_peak,gain,read_gap*1000,send_gap*1000,resets,len(buf)//4,send_timeouts),flush=True)
+                        last=time.monotonic();peak=capture_peak=0;read_gap=send_gap=0;resets=0;send_timeouts=0
         except Exception as error:
             if not self.stop.is_set():print('Audio sender failed: '+type(error).__name__,flush=True)
             self.stop.set()
     def run_aac(self):
-        count=0;last=time.monotonic();deadline=last;previous=None;gap=0
+        count=0;last=time.monotonic();deadline=last;previous=None;gap=0;send_timeouts=0;consecutive_timeouts=0
         try:
             frame=self.initial_aac
             while not self.stop.is_set():
@@ -214,14 +229,19 @@ class AudioSender:
                 now=time.monotonic()
                 if deadline<now-.1:deadline=now
                 if self.stop.wait(max(0,deadline-now)):break
-                with self.send_lock:
-                    if not self.torn_down:self.sock.send(self.encoder.encoded_packet(frame))
+                outcome=self._send_packet(lambda:self.encoder.encoded_packet(frame))
+                if outcome=='timeout':
+                    send_timeouts+=1;consecutive_timeouts+=1
+                    if consecutive_timeouts==1:print('AAC UDP send timed out; dropping packet and continuing',flush=True)
+                    if consecutive_timeouts>=20:raise TimeoutError('AAC UDP send stalled')
+                else:
+                    consecutive_timeouts=0
                 sent=time.monotonic()
                 if previous is not None:gap=max(gap,sent-previous)
                 previous=sent;deadline+=1024/48000;count+=1
                 if sent-last>=10:
-                    print('Audio AAC RTP packets={} capturePeak={} senderGain={} sendGapMs={:.1f} framesPerPacket=1024 RTPtype=96 silenceFrames={} droppedFrames={}'.format(count,self.aac_capture.peak,self.gain,gap*1000,self.aac_capture.underrun_frames,self.aac_capture.dropped_frames),flush=True)
-                    last=sent;gap=0;self.aac_capture.peak=0
+                    print('Audio AAC RTP packets={} capturePeak={} senderGain={} sendGapMs={:.1f} framesPerPacket=1024 RTPtype=96 silenceFrames={} droppedFrames={} sendTimeouts={}'.format(count,self.aac_capture.peak,self.gain,gap*1000,self.aac_capture.underrun_frames,self.aac_capture.dropped_frames,send_timeouts),flush=True)
+                    last=sent;gap=0;self.aac_capture.peak=0;send_timeouts=0
                 frame=self.aac_capture.reader.frame()
         except Exception as error:
             if not self.stop.is_set():print('AAC sender failed: {} {}'.format(type(error).__name__,error),flush=True)

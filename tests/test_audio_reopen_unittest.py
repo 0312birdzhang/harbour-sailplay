@@ -82,6 +82,76 @@ class AudioReopenTest(unittest.TestCase):
         self.assertEqual(sender.stream_id, old_id)
         self.assertIs(sender.sock, old_sock)
 
+    def test_aac_sender_survives_transient_udp_send_timeout(self):
+        client = FakeClient(port=6002)
+        sender = self.sender(client)
+        sent_packets = []
+        calls = {'n': 0}
+
+        class FlakySock:
+            def send(self, data):
+                calls['n'] += 1
+                if calls['n'] == 1:
+                    raise TimeoutError('timed out')
+                sent_packets.append(data)
+                if len(sent_packets) >= 2:
+                    sender.stop.set()
+                return len(data)
+
+            def close(self):
+                pass
+
+        class FakeReader:
+            def frame(self):
+                return b'\x01\x02\x03\x04'
+
+        class FakeCapture:
+            error = None
+            peak = 100
+            underrun_frames = 0
+            dropped_frames = 0
+            reader = FakeReader()
+
+        sender.sock.close()
+        sender.sock = FlakySock()
+        sender.initial_aac = b'\x01\x02\x03\x04'
+        sender.aac_capture = FakeCapture()
+        sender.run_aac()
+        self.assertEqual(calls['n'], 3)
+        self.assertEqual(len(sent_packets), 2)
+
+    def test_aac_sender_stops_after_sustained_udp_send_timeouts(self):
+        client = FakeClient(port=6002)
+        sender = self.sender(client)
+        calls = {'n': 0}
+
+        class StalledSock:
+            def send(self, data):
+                calls['n'] += 1
+                raise TimeoutError('timed out')
+
+            def close(self):
+                pass
+
+        class FakeReader:
+            def frame(self):
+                return b'\x01\x02\x03\x04'
+
+        class FakeCapture:
+            error = None
+            peak = 0
+            underrun_frames = 0
+            dropped_frames = 0
+            reader = FakeReader()
+
+        sender.sock.close()
+        sender.sock = StalledSock()
+        sender.initial_aac = b'\x01\x02\x03\x04'
+        sender.aac_capture = FakeCapture()
+        sender.run_aac()
+        self.assertTrue(sender.stop.is_set())
+        self.assertEqual(calls['n'], 20)
+
 
 if __name__ == '__main__':
     unittest.main()
