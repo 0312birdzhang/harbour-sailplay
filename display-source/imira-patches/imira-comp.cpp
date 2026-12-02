@@ -802,10 +802,22 @@ public:
             if (appKey == QLatin1String("sailplay-input-method")) {
                 // Input-method windows are transparent overlays. They must
                 // never enter the content stack or hide the application.
+                for (int i = m_inputPanels.size() - 1; i >= 0; --i) {
+                    const QPointer<QWaylandSurfaceItem> existing = m_inputPanels.at(i);
+                    if (!existing || existing->surface() == surface) {
+                        m_inputPanels.removeAt(i);
+                        if (existing) {
+                            existing->setVisible(false);
+                            existing->setParentItem(nullptr);
+                            existing->deleteLater();
+                        }
+                    }
+                }
                 item->setParentItem(m_window->contentItem());
                 item->setZ(100000);
                 m_inputPanels.append(item);
                 QPointer<QWaylandSurfaceItem> panel(item);
+                QPointer<QWaylandSurface> safeSurface(surface);
                 auto fit = [this, panel]() {
                     if (!panel || !panel->surface()) return;
                     QWaylandSurfaceItem *item = panel.data();
@@ -818,26 +830,28 @@ public:
                                              m_height-size.height()*scale));
                 };
                 fit();
-                auto updateRegion = [surface, item]() {
-                    const QVariant value = surface->windowProperties().value(QStringLiteral("MOUSE_REGION"));
+                auto updateRegion = [safeSurface, panel]() {
+                    if (!safeSurface || !panel) return;
+                    const QVariant value = safeSurface->windowProperties().value(QStringLiteral("MOUSE_REGION"));
                     if (value.canConvert<QRegion>())
-                        item->setVisible(!value.value<QRegion>().isEmpty());
+                        panel->setVisible(!value.value<QRegion>().isEmpty());
                 };
                 updateRegion();
                 QObject::connect(surface, &QWaylandSurface::windowPropertyChanged, item,
                     [updateRegion](const QString &name, const QVariant &) {
                         if (name == QLatin1String("MOUSE_REGION")) updateRegion();
                     });
-                QObject::connect(surface, &QWaylandSurface::sizeChanged, &m_surfaceCallbacks, fit);
+                QObject::connect(surface, &QWaylandSurface::sizeChanged, item, fit);
                 auto remove = [this, panel]() {
                     if (!panel) return;
                     QWaylandSurfaceItem *item = panel.data();
                     m_inputPanels.removeAll(item);
                     item->setVisible(false);
+                    item->setParentItem(nullptr);
                     item->deleteLater();
                 };
-                QObject::connect(surface, &QWaylandSurface::unmapped, &m_surfaceCallbacks, remove);
-                QObject::connect(surface, &QWaylandSurface::surfaceDestroyed, &m_surfaceCallbacks, remove);
+                QObject::connect(surface, &QWaylandSurface::unmapped, item, remove);
+                QObject::connect(surface, &QWaylandSurface::surfaceDestroyed, item, remove);
                 fprintf(stderr, "imira-comp: private input-method overlay mapped\n");
                 return;
             }
