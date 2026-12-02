@@ -703,6 +703,7 @@ Musik auf dem Telefon starten</translation>
     <message><source>End</source><translation>Auflegen</translation></message>
     <message><source>Logs are saved in %1</source><translation>Protokolle werden in %1 gespeichert</translation></message>
     <message><source>Disabling diagnostic logs</source><translation>Diagnoseprotokolle werden deaktiviert</translation></message>
+    <message><source>Settings</source><translation>Einstellungen</translation></message>
   </context>
   <context>
     <name>CarUiController</name>

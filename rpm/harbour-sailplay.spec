@@ -91,6 +91,7 @@ install -m 0644 display-source/carui/PlayerQueue.qml %{buildroot}/opt/sailplay/c
 install -D -m 0644 display-source/carui/SystemMediaQueueBridge.qml %{buildroot}/usr/share/jolla-mediaplayer/SailplayQueueBridge.qml
 install -m 0644 display-source/carui/LyricsPanel.qml %{buildroot}/opt/sailplay/carui/LyricsPanel.qml
 install -m 0644 display-source/carui/IncomingCallBanner.qml %{buildroot}/opt/sailplay/carui/IncomingCallBanner.qml
+install -m 0644 display-source/carui/CarSettingsPanel.qml %{buildroot}/opt/sailplay/carui/CarSettingsPanel.qml
 install -m 0644 display-source/carui/mobile-settings.qml %{buildroot}/opt/sailplay/carui/mobile-settings.qml
 install -m 0644 display-source/carui/AboutPage.qml %{buildroot}/opt/sailplay/carui/AboutPage.qml
 install -m 0644 display-source/carui/AppSelectionPage.qml %{buildroot}/opt/sailplay/carui/AppSelectionPage.qml

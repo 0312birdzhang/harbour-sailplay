@@ -707,6 +707,7 @@ Start music on your phone</source>
     <message><source>End</source><translation>挂断</translation></message>
     <message><source>Logs are saved in %1</source><translation>日志保存在 %1</translation></message>
     <message><source>Disabling diagnostic logs</source><translation>正在关闭诊断日志</translation></message>
+    <message><source>Settings</source><translation>设置</translation></message>
   </context>
   <context>
     <name>CarUiController</name>

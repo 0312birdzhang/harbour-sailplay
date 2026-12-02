@@ -21,7 +21,8 @@ Window {
     property int gridColumns: Math.max(1, Math.min(6, Math.floor((width - dock.width - 64) / 350)))
     property int gridRows: Math.max(1, Math.min(4, Math.floor((height - 114) / 270)))
     property int pageSize: gridColumns * gridRows
-    property int pageCount: Math.max(1, Math.ceil((apps.length + 2) / pageSize))
+    property int pageCount: Math.max(1, Math.ceil((apps.length + 3) / pageSize))
+    property bool settingsOpen: false
     onPageCountChanged: if (pages.currentIndex >= pageCount) pages.goToPage(pageCount - 1)
     property int battery: status.battery === undefined ? -1 : status.battery
     property int mobile: status.mobileStrength === undefined ? -1 : status.mobileStrength
@@ -113,20 +114,20 @@ Window {
                     width: 52; height: 52
                     color: carPalette.highlightColor; backgroundColor: carPalette.glowBackgroundColor; falloffRadius: 0.2; radius: 0.2; cache: false
                 }
-                MouseArea { id: dockTouch; anchors.fill: parent; onClicked: carController.dockClicked(modelData.appId) }
+                MouseArea { id: dockTouch; anchors.fill: parent; onClicked: { root.settingsOpen = false; carController.dockClicked(modelData.appId) } }
             }
         }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 96; width: 90; height: 86; radius: 22; color: homeTouch.pressed ? carPalette.pressed : "transparent"
             Grid { id: homeGrid; visible: carController.dashboardActive || (!carController.returnToDashboard && (carController.musicActive || carController.currentApp !== "")); anchors.centerIn: parent; columns: 3; spacing: 5; Repeater { model: 9; Rectangle { width: 11; height: 11; radius: 3; color: carPalette.text } } }
             Text { visible: !homeGrid.visible; anchors.centerIn: parent; text: "◫"; color: carPalette.text; font.pixelSize: 42 }
-            MouseArea { id: homeTouch; anchors.fill: parent; onClicked: carController.homeClicked() }
+            MouseArea { id: homeTouch; anchors.fill: parent; onClicked: { if (root.settingsOpen) { root.settingsOpen = false; return } carController.homeClicked() } }
         }
         }
     }
     Silica.SlideshowView {
         id: pages
-        visible: carController.currentApp === "" && !carController.dashboardActive && !carController.musicActive
+        visible: carController.currentApp === "" && !carController.dashboardActive && !carController.musicActive && !root.settingsOpen
         x: dock.width; width: root.width - x; height: root.height - 66
         itemWidth: width; itemHeight: height
         orientation: Qt.Horizontal
@@ -145,13 +146,14 @@ Window {
                 Repeater {
                     model: root.pageSize
                     Item {
-                        property int appIndex: parent.parent.pageIndex * root.pageSize + index - 2
-                        property bool oem: appIndex === -2
-                        property bool nowPlaying: appIndex === -1
-                        objectName: nowPlaying ? "nowPlayingTile" : ""
+                        property int appIndex: parent.parent.pageIndex * root.pageSize + index - 3
+                        property bool oem: appIndex === -3
+                        property bool nowPlaying: appIndex === -2
+                        property bool carSettings: appIndex === -1
+                        objectName: nowPlaying ? "nowPlayingTile" : carSettings ? "carSettingsTile" : ""
                         property var entry: appIndex >= 0 && appIndex < root.apps.length ? root.apps[appIndex] : null
-                        opacity: oem || nowPlaying || entry !== null ? 1 : 0
-                        enabled: oem || nowPlaying || entry !== null
+                        opacity: oem || nowPlaying || carSettings || entry !== null ? 1 : 0
+                        enabled: oem || nowPlaying || carSettings || entry !== null
                         width: parent.cellWidth; height: parent.cellHeight
                         property real iconSize: Math.min(156, width * 0.55, height * 0.55)
                         property real labelSize: Math.min(31, iconSize * 0.23)
@@ -159,9 +161,16 @@ Window {
                         property real tileTop: (height - iconSize - labelGap - labelSize * 1.3) / 2
                         Rectangle {
                             y: parent.tileTop; anchors.horizontalCenter: parent.horizontalCenter
-                            width: parent.iconSize; height: width; radius: width * 34 / 156; color: oem ? carPalette.oem : nowPlaying ? "#e9553d" : carPalette.ambience && entry && entry.icon ? "transparent" : carPalette.tile; opacity: appTouch.pressed ? 0.65 : 1
-                            Image { anchors.fill: parent; anchors.margins: 8; fillMode: Image.PreserveAspectFit; source: entry && entry.icon ? "file://" + entry.icon : ""; visible: !oem && source !== "" }
-                            Text { anchors.centerIn: parent; visible: !oem && entry && !entry.icon; text: entry ? entry.name.charAt(0) : ""; font.pixelSize: parent.width * 76 / 156; color: carPalette.text }
+                            width: parent.iconSize; height: width; radius: width * 34 / 156; color: oem ? carPalette.oem : nowPlaying ? "#e9553d" : carSettings ? "#5c6b7a" : carPalette.ambience && entry && entry.icon ? "transparent" : carPalette.tile; opacity: appTouch.pressed ? 0.65 : 1
+                            Image { anchors.fill: parent; anchors.margins: 8; fillMode: Image.PreserveAspectFit; source: entry && entry.icon ? "file://" + entry.icon : ""; visible: !oem && !carSettings && source !== "" }
+                            Text { anchors.centerIn: parent; visible: !oem && !carSettings && entry && !entry.icon; text: entry ? entry.name.charAt(0) : ""; font.pixelSize: parent.width * 76 / 156; color: carPalette.text }
+                            Silica.Icon {
+                                anchors.centerIn: parent
+                                width: parent.width * 0.58; height: width
+                                visible: carSettings
+                                color: "#ffffff"
+                                source: "image://theme/icon-m-developer-mode"
+                            }
                             Canvas {
                                 anchors.centerIn: parent; width: parent.width; height: parent.height
                                 visible: nowPlaying
@@ -187,15 +196,16 @@ Window {
                                 }
                             }
                         }
-                        Text { y: parent.tileTop + parent.iconSize + parent.labelGap; width: parent.width - 20; anchors.horizontalCenter: parent.horizontalCenter; text: oem ? qsTranslate("Sailplay", "Return to car") : nowPlaying ? qsTranslate("Sailplay", "Now Playing") : entry ? entry.name : ""; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; font.pixelSize: parent.labelSize; color: carPalette.text }
+                        Text { y: parent.tileTop + parent.iconSize + parent.labelGap; width: parent.width - 20; anchors.horizontalCenter: parent.horizontalCenter; text: oem ? qsTranslate("Sailplay", "Return to car") : nowPlaying ? qsTranslate("Sailplay", "Now Playing") : carSettings ? qsTranslate("Sailplay", "Settings") : entry ? entry.name : ""; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; font.pixelSize: parent.labelSize; color: carPalette.text }
                         MouseArea {
                             id: appTouch; anchors.fill: parent
-                            objectName: nowPlaying ? "nowPlayingButton" : ""
+                            objectName: nowPlaying ? "nowPlayingButton" : carSettings ? "carSettingsButton" : ""
                             onClicked: {
                                 if (oem) {
                                     carController.returnToCar()
 
                                 } else if (nowPlaying) carController.openMusic()
+                                else if (carSettings) root.settingsOpen = true
                                 else carController.tileClicked(appIndex)
                             }
                         }
@@ -580,6 +590,15 @@ Window {
         x: dock.width + 180; y: root.height - 132
         width: root.width - x - 180; height: 66; radius: 16; color: carPalette.notice
         Text { anchors.centerIn: parent; text: root.notice; color: carPalette.text; font.pixelSize: 28 }
+    }
+    CarSettingsPanel {
+        visible: root.settingsOpen && carController.currentApp === "" && !carController.dashboardActive && !carController.musicActive
+        x: dock.width + 16
+        y: 16
+        width: root.width - x - 16
+        height: root.height - 32
+        palette: carPalette
+        onClosed: root.settingsOpen = false
     }
     Loader {
         id: callBannerLoader
