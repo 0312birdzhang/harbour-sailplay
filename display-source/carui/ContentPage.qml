@@ -61,21 +61,156 @@ Rectangle {
     Item {
         id: header
         x: root.margin; y: 14 * root.uiScale; width: root.mainWidth; height: root.buttonSize
+        readonly property bool inlineTabs: root.tabs.length > 0 && !(provider && provider.canGoBack)
+        readonly property bool showNowPlaying: (!!root.player && root.player.available) || root.canReturn
+        readonly property real rightEdge: showNowPlaying ? nowPlayingPill.x - 12 * root.uiScale : refreshButton.x - 12 * root.uiScale
+
         Loader {
             id: backButton
             objectName: "contentBack"
             sourceComponent: iconButton
-            visible: (!!provider && provider.canGoBack) || root.canReturn
+            visible: !header.inlineTabs && ((!!provider && provider.canGoBack) || root.canReturn)
             width: visible ? root.buttonSize : 0
             onLoaded: { item.icon = "icon-m-back"; item.clicked.connect(root.goBack) }
         }
+        Flickable {
+            id: inlineTabBar
+            objectName: "contentInlineTabs"
+            visible: header.inlineTabs
+            x: 0; y: 0
+            width: Math.max(0, header.rightEdge)
+            height: parent.height
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.HorizontalFlick
+            contentWidth: inlineTabRow.width
+            contentHeight: height
+            Row {
+                id: inlineTabRow
+                height: parent.height
+                spacing: 12 * root.uiScale
+                Repeater {
+                    model: header.inlineTabs ? root.tabs : []
+                    Rectangle {
+                        objectName: "contentTab"
+                        property bool current: !!provider && provider.currentTab === modelData.id
+                        height: inlineTabBar.height
+                        width: Math.max(156 * root.uiScale, inlineTabLabel.implicitWidth + 44 * root.uiScale)
+                        radius: 14 * root.uiScale
+                        color: inlineTabArea.pressed ? root.tint(palette.highlightColor, 0.3)
+                             : current ? root.tint(palette.highlightColor, 0.18)
+                             : root.tint(palette.highlightBackgroundColor, 0.55)
+                        border.width: current ? 2 : 0
+                        border.color: palette.highlightColor
+                        opacity: modelData.enabled ? 1 : 0.4
+                        Text {
+                            id: inlineTabLabel
+                            anchors.centerIn: parent
+                            anchors.verticalCenterOffset: parent.current ? -4 * root.uiScale : 0
+                            text: root.plain(modelData.title)
+                            textFormat: Text.PlainText
+                            color: parent.current ? palette.highlightColor : palette.primaryColor
+                            font.pixelSize: 28 * root.uiScale
+                            font.bold: parent.current
+                            maximumLineCount: 1
+                            elide: Text.ElideRight
+                        }
+                        Silica.GlassItem {
+                            visible: parent.current
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: parent.height - height / 2 - 6 * root.uiScale
+                            width: 52 * root.uiScale; height: width
+                            color: root.palette.highlightColor; falloffRadius: 0.2; radius: 0.2; cache: false
+                        }
+                        MouseArea {
+                            id: inlineTabArea
+                            anchors.fill: parent
+                            enabled: root.usable && modelData.enabled
+                            onClicked: provider.selectTab(modelData.id)
+                        }
+                    }
+                }
+            }
+        }
         Text {
+            visible: !header.inlineTabs
             x: backButton.width + (backButton.visible ? 16 * root.uiScale : 4 * root.uiScale)
-            width: Math.max(0, refreshButton.x - x - 16 * root.uiScale)
+            width: Math.max(0, header.rightEdge - x)
             anchors.verticalCenter: parent.verticalCenter
             text: root.plain(page.title) || (provider ? provider.name : "")
             textFormat: Text.PlainText; color: palette.highlightColor
             font.pixelSize: 34 * root.uiScale; font.weight: Font.Light; elide: Text.ElideRight
+        }
+        Rectangle {
+            id: nowPlayingPill
+            objectName: "contentNowPlayingPill"
+            visible: header.showNowPlaying
+            height: parent.height
+            width: Math.min(340 * root.uiScale, Math.max(200 * root.uiScale, nowPlayingLabel.implicitWidth + 88 * root.uiScale))
+            x: refreshButton.x - width - 12 * root.uiScale
+            radius: 14 * root.uiScale
+            color: nowPlayingTouch.pressed ? root.tint(palette.highlightColor, 0.3)
+                 : root.tint(palette.highlightBackgroundColor, 0.55)
+            border.width: root.player && root.player.playing ? 2 : 0
+            border.color: palette.highlightColor
+            Row {
+                anchors.fill: parent
+                anchors.leftMargin: 18 * root.uiScale
+                anchors.rightMargin: 18 * root.uiScale
+                spacing: 12 * root.uiScale
+                Item {
+                    width: 30 * root.uiScale
+                    height: 30 * root.uiScale
+                    anchors.verticalCenter: parent.verticalCenter
+                    Row {
+                        visible: !!root.player && root.player.playing
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 3 * root.uiScale
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 4 * root.uiScale
+                        Repeater {
+                            model: 3
+                            Rectangle {
+                                id: eqBar
+                                width: 6 * root.uiScale
+                                height: (10 + index * 6) * root.uiScale
+                                radius: 2 * root.uiScale
+                                anchors.bottom: parent.bottom
+                                color: palette.highlightColor
+                                SequentialAnimation on height {
+                                    running: nowPlayingPill.visible && !!root.player && root.player.playing
+                                    loops: Animation.Infinite
+                                    NumberAnimation { to: (26 - index * 4) * root.uiScale; duration: 320 + index * 90 }
+                                    NumberAnimation { to: (8 + index * 3) * root.uiScale; duration: 280 + index * 70 }
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        visible: !(root.player && root.player.playing)
+                        anchors.centerIn: parent
+                        text: "♫"
+                        color: palette.highlightColor
+                        font.pixelSize: 28 * root.uiScale
+                    }
+                }
+                Text {
+                    id: nowPlayingLabel
+                    width: Math.max(0, parent.width - 42 * root.uiScale)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: (root.player && root.player.title) ? root.plain(root.player.title) : qsTranslate("Sailplay", "Now Playing")
+                    textFormat: Text.PlainText
+                    color: nowPlayingTouch.pressed ? palette.highlightColor : palette.primaryColor
+                    font.pixelSize: 26 * root.uiScale
+                    maximumLineCount: 1
+                    elide: Text.ElideRight
+                }
+            }
+            MouseArea {
+                id: nowPlayingTouch
+                anchors.fill: parent
+                onClicked: root.returnRequested()
+            }
         }
         Loader {
             id: refreshButton
@@ -96,7 +231,7 @@ Rectangle {
         property int lines: root.tabs.length > perLine ? 2 : 1
         x: root.margin; y: header.y + header.height + (visible ? 10 * root.uiScale : 0); width: root.mainWidth
         height: visible ? lines * tabHeight + (lines - 1) * gap : 0
-        visible: root.tabs.length > 0
+        visible: root.tabs.length > 0 && !header.inlineTabs
         clip: true; boundsBehavior: Flickable.StopAtBounds; flickableDirection: Flickable.HorizontalFlick
         contentWidth: tabGrid.width; contentHeight: height
         Grid {

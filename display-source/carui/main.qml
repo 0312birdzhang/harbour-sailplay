@@ -524,9 +524,25 @@ Window {
         width: root.width - x - 16; height: root.height - 32
         provider: carController.content
         palette: carPalette
-        player: contentPlayer
-        canReturn: carController.contentActive && carController.currentApp === carController.lastMusicApp
+        player: contentPlayer.available ? contentPlayer : globalNowPlaying
+        canReturn: carController.contentActive && (carController.currentApp === carController.lastMusicApp || globalNowPlaying.available)
         onReturnRequested: carController.openMusic()
+    }
+    QtObject {
+        id: globalNowPlaying
+        readonly property bool available: !!lockscreenMusic.localController
+        readonly property bool playing: lockscreenMusic.playing
+        readonly property string title: lockscreenMusic.localController ? String(lockscreenMusic.localController.metaData.title || "") : ""
+        readonly property string artist: lockscreenMusic.localController ? String(lockscreenMusic.localController.metaData.contributingArtist || "") : ""
+        readonly property bool canGoNext: !!lockscreenMusic.localController && lockscreenMusic.localController.canGoNext
+        readonly property bool canGoPrevious: !!lockscreenMusic.localController && lockscreenMusic.localController.canGoPrevious
+        function playPause() {
+            if (!lockscreenMusic.localController) return
+            if (lockscreenMusic.playing) { if (lockscreenMusic.localController.canPause) lockscreenMusic.localController.pause() }
+            else lockscreenMusic.resumeMusic()
+        }
+        function next() { if (canGoNext) lockscreenMusic.localController.next() }
+        function previous() { if (canGoPrevious) lockscreenMusic.localController.previous() }
     }
     // The player of the application being browsed, for the transport of its
     // side panel. It stays on that application's player whatever else plays.

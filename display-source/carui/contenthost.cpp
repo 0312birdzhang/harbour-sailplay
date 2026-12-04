@@ -154,8 +154,10 @@ void SailplayContentHost::receiveState()
             fail(translated("Content provider returned an invalid page"));
             return;
         }
-        const QVariantMap presentation = SailplayContent::cleanPresentation(
-            m_session.state().value(QStringLiteral("contentPresentation")), root);
+        const QVariant rawRootPresentation = m_session.state().contains(QStringLiteral("contentPresentation"))
+            ? m_session.state().value(QStringLiteral("contentPresentation"))
+            : root.value(QStringLiteral("presentation"));
+        const QVariantMap presentation = SailplayContent::cleanPresentation(rawRootPresentation, root);
         const bool contentChanged = root != m_root || presentation != m_rootPresentation;
         m_root = root;
         m_rootPresentation = presentation;

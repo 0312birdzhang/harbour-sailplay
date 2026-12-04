@@ -2007,7 +2007,8 @@ private:
     {
         const AvailableApp *available = findAvailable(appId);
         if (!available || !available->sdk.valid) return;
-        if (isMusicApp(appId) && !(available && available->sdk.renderer())) {
+        if (isMusicApp(appId) && !(available && available->sdk.renderer())
+                && !(available && available->sdk.contentTemplate() && m_projection)) {
             ensureMusicBackend(appId);
             moveToFront(appId);
             openMusic();
@@ -2018,6 +2019,10 @@ private:
         }
         rememberShellOrigin();
         if (available && available->sdk.contentTemplate() && !available->sdk.navigationTemplate() && m_projection) {
+            if (isMusicApp(appId)) {
+                ensureMusicBackend(appId);
+                emit musicAppRequested(musicApplicationId(appId));
+            }
             openContent(*available);
             return;
         }
