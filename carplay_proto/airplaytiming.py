@@ -6,7 +6,7 @@ import time
 
 
 def timing_response(request, received_ns, sent_ns):
-    if len(request) != 32 or request[1] != 0xd2:
+    if len(request) != 32 or (request[0] & 0xc0) != 0x80 or request[1] != 0xd2:
         return None
     def ntp(nanos):
         seconds, fraction = divmod(nanos, 1000000000)
@@ -25,6 +25,8 @@ class TimingServer:
         self.port = self.sock.getsockname()[1]
         self.stop = threading.Event()
         self.requests = self.responses = self.rejected = 0
+        self.max_service_us = 0.0
+        self.last_response_at = None
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
 
@@ -35,10 +37,15 @@ class TimingServer:
                 received = time.monotonic_ns()
                 self.requests += 1
                 if peer[0] == self.peer:
-                    response = timing_response(request, received, time.monotonic_ns())
+                    sent = time.monotonic_ns()
+                    response = timing_response(request, received, sent)
                     if response is not None:
                         self.sock.sendto(response,peer)
                         self.responses += 1
+                        service_us = max(0.0, (sent - received) / 1000.0)
+                        if service_us > self.max_service_us:
+                            self.max_service_us = service_us
+                        self.last_response_at = time.monotonic()
                         if self.responses == 1:
                             print('AirPlay timing first response peer={} localPort={} clock=monotonic'.format(
                                 peer[0],self.port),flush=True)
@@ -53,5 +60,5 @@ class TimingServer:
         self.stop.set()
         self.thread.join(0.5)
         self.sock.close()
-        print('AirPlay timing stopped requests={} responses={} rejected={}'.format(
-            self.requests,self.responses,self.rejected),flush=True)
+        print('AirPlay timing stopped requests={} responses={} rejected={} maxServiceUs={:.1f}'.format(
+            self.requests,self.responses,self.rejected,self.max_service_us),flush=True)

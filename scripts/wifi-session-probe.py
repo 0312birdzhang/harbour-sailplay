@@ -456,12 +456,12 @@ def main():
                                  'model':'Sailplay1,1','name':phone_name,'osName':'SailfishOS',
                                  'osBuildVersion':os_build,'sourceVersion':'566.25.21',
                                  'sessionUUID':str(uuid.uuid4()),'timingPort':timing.port,
-                                 'features':[],'statsCollectionEnabled':False}
+                                 'statsCollectionEnabled':False}
                         stage = 'initial-setup'
                         setup_started = time.monotonic()
                         print('Encrypted initial SETUP request={}'.format(json.dumps({
                             key: setup[key] for key in ('deviceID','macAddress','model','osName',
-                                'osBuildVersion','sourceVersion','timingPort','features','statsCollectionEnabled')
+                                'osBuildVersion','sourceVersion','timingPort','statsCollectionEnabled')
                         },sort_keys=True)),flush=True)
                         setup_status, setup_headers, setup_body = client.request('SETUP','/setup',plistlib.dumps(setup,fmt=plistlib.FMT_BINARY),
                             {'Content-Type':'application/x-apple-binary-plist','User-Agent':'AirPlay/566.25.21'})
@@ -471,12 +471,17 @@ def main():
                             setup_status,len(setup_body),public_headers,(time.monotonic()-setup_started)*1000),flush=True)
                         if setup_status == 200:
                             setup_info = plistlib.loads(setup_body)
-                            print('Initial SETUP response keys={} eventPort={} timingPort={}'.format(
-                                sorted(setup_info), setup_info.get('eventPort'), setup_info.get('timingPort')),flush=True)
+                            print('Initial SETUP response keys={} eventPort={} timingPort={} skipRecord={} hasEmbeddedInfo={}'.format(
+                                sorted(setup_info), setup_info.get('eventPort'), setup_info.get('timingPort'),
+                                setup_info.get('skipRecord'), isinstance(setup_info.get('info'), dict)),flush=True)
                         stage = 'encrypted-info'
                         status, headers, body = client.request('GET', '/info', plistlib.dumps({}, fmt=plistlib.FMT_BINARY),
                             {'Content-Type':'application/x-apple-binary-plist','User-Agent':'AirPlay/566.25.21'})
                         print('Encrypted AirPlay /info status={} bytes={}'.format(status,len(body)), flush=True)
+                        if status != 200 and isinstance(setup_info, dict) and isinstance(setup_info.get('info'), dict):
+                            body = plistlib.dumps(setup_info['info'], fmt=plistlib.FMT_BINARY)
+                            status = 200
+                            print('Falling back to embedded /info from initial SETUP response', flush=True)
                     except ValueError:
                         raise
                 if status == 200:
@@ -513,6 +518,9 @@ def main():
                     stage,(time.monotonic()-attempt_started)*1000,type(error).__name__,getattr(error,'errno',None)), flush=True)
                 print('Failure detail: {}'.format(str(error).replace(session['passphrase'],'<password>')),flush=True)
             finally:
+                if client and setup_info is not None:
+                    td_status = client.teardown_session(timeout=5.0)
+                    print('Whole-session TEARDOWN status={}'.format(td_status), flush=True)
                 if timing:
                     timing.close()
                 if client:

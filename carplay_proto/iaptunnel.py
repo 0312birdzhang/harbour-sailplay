@@ -21,15 +21,28 @@ def tunnel_payload(value):
 
 
 class IAPTunnel:
-    def __init__(self, run_link, send, max_starts=30):
+    def __init__(self, run_link, send, max_starts=30, on_failure=None):
         # run_link(sock, stop) runs one iAP2 link and returns when it ends.
         self.run_link, self.send, self.max_starts = run_link, send, max_starts
+        self.on_failure = on_failure
         self.lock = threading.Lock()
         self.stop = threading.Event()
+        self._failure_notified = False
         self.starts = 0
         self.local = None
         self.link = None
         self.link_stop = None
+
+    def _notify_failure(self, error):
+        with self.lock:
+            if self._failure_notified or self.on_failure is None:
+                return
+            self._failure_notified = True
+            callback = self.on_failure
+        try:
+            callback(error)
+        except Exception:
+            pass
 
     def feed(self, data):
         """Pass head-unit bytes to the link, starting a fresh link if needed."""
@@ -94,6 +107,7 @@ class IAPTunnel:
                     local.shutdown(socket.SHUT_RDWR)
                 except OSError:
                     pass
+                self._notify_failure(error)
                 return
 
     def close(self):

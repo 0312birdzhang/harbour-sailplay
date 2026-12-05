@@ -10,9 +10,46 @@ class RTSPClient:
     def __init__(self, sock):
         self.sock, self.sequence, self.buffer = sock, 0, b''
         self._broken = False
+        self._closing = False
         # Requests come from the session thread, the feedback thread and the
         # iAP2 tunnel; each request/response pair must not interleave.
         self.lock = threading.RLock()
+
+    def close_gate(self):
+        """Reject new control requests once whole-session teardown begins."""
+        with self.lock:
+            self._closing = True
+
+    def teardown_session(self, timeout=5.0):
+        """Send whole-session TEARDOWN / (no streams/teardownType) with bounded budget.
+
+        Matches 24A446 normal-disconnect behavior (spec 88): blocks concurrent
+        control requests via _closing, sends a single whole-session TEARDOWN,
+        and never raises if the peer already closed the socket.
+        """
+        with self.lock:
+            if self._closing or self._broken:
+                self._closing = True
+                return None
+            self._closing = True
+            prev_timeout = None
+            raw_sock = getattr(self.sock, 'sock', self.sock)
+            try:
+                if hasattr(raw_sock, 'gettimeout'):
+                    prev_timeout = raw_sock.gettimeout()
+                if hasattr(raw_sock, 'settimeout'):
+                    raw_sock.settimeout(timeout)
+                status, _, _ = self._request('TEARDOWN', '/', b'', {'User-Agent': 'AirPlay/566.25.21'})
+                return status
+            except Exception:
+                self._broken = True
+                return None
+            finally:
+                if prev_timeout is not None and hasattr(raw_sock, 'settimeout'):
+                    try:
+                        raw_sock.settimeout(prev_timeout)
+                    except OSError:
+                        pass
 
     def enable_encryption(self, keys):
         from .controlcipher import ControlCipher
@@ -22,6 +59,8 @@ class RTSPClient:
 
     def request(self, method, path, body=b'', headers=None):
         with self.lock:
+            if self._closing:
+                raise OSError('RTSP control stream is closing')
             if self._broken:
                 raise OSError('RTSP control stream desynchronized')
             try:

@@ -72,7 +72,7 @@ class ScreenStream:
                 return
             stream_id = int.from_bytes(os.urandom(7), 'big') or 1
             payload = {'streams': [{'type': 110, 'streamConnectionID': stream_id,
-                        'latencyMs': 100, 'uuid': self.display['uuid']}]}
+                        'latencyMs': 75, 'uuid': self.display['uuid']}]}
             status, _, body = self.client.request('SETUP', '/setup',
                 plistlib.dumps(payload, fmt=plistlib.FMT_BINARY),
                 {'Content-Type': 'application/x-apple-binary-plist'})

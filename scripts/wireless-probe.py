@@ -26,6 +26,10 @@ from carplay_proto.runtime_logging import RepeatGate, socket_endpoint
 from carplay_proto.iap2link import (ACK, DETECT, EAK, RST, SYN, Decoder,
                                    Packet, encode, parse_synchronization,
                                    synchronization)
+from carplay_proto.identification import (IdentificationState,
+                                          MSG_CANCEL_IDENTIFICATION,
+                                          MSG_IDENTIFICATION_REJECTED,
+                                          MSG_IDENTIFICATION_UPDATE)
 from carplay_proto.wire import Frame, Framer, encode_param, parse_params
 from carplay_proto.accessoryauth import PinnedAccessory, paired_accessory
 from carplay_proto.wireless import (parse_wifi_configuration, offers_wireless_carplay, WifiRequestWatch,
@@ -262,6 +266,10 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
     sequence = 0
     retry_at = 0
     retries = 0
+    ack_timeout_s = 1.0
+    max_retransmissions = 5
+    pending_ack_recoveries = 0
+    identification_state = IdentificationState(transport=transport)
     detection_deadline = time.monotonic() + 15
     authenticator = None
     authenticated = False
@@ -327,11 +335,11 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
                 retries = 0
                 retry_at = 0
             if pending is not None and now >= retry_at:
-                if retries >= 5:
+                if retries >= max_retransmissions:
                     raise ValueError('control packet acknowledgement timeout')
                 sock.sendall(encode(pending._replace(acknowledgement=last_rx)))
                 retries += 1
-                retry_at = now + 1
+                retry_at = now + ack_timeout_s
             try:
                 raw = sock.recv(4096)
             except socket.timeout:
@@ -368,11 +376,24 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
                     if not controls:
                         raise ValueError('peer has no compatible control session')
                     session = controls[0]
+                    ack_timeout_s = max(0.2, min(5.0, limits[3] / 1000.0))
+                    max_retransmissions = max(3, min(10, limits[5] or 5))
                     peer_syn = True
                     last_rx = packet.sequence
                     sync_payload = packet.payload
                     sock.sendall(encode(Packet(SYN | ACK, 0, last_rx, 0, sync_payload)))
-                    sync_at = time.monotonic() + 1
+                    sync_at = time.monotonic() + ack_timeout_s
+                if sync_at and not local_syn_acked and packet.control == ACK and packet.acknowledgement != 0:
+                    if pending_ack_recoveries < 1:
+                        pending_ack_recoveries += 1
+                        logging.warning('iAP2 out-of-window ACK during initial handshake (ack=%d); '
+                                        'sending zero-seq RST and waiting for fresh SYN',
+                                        packet.acknowledgement)
+                        sock.sendall(encode(Packet(RST, 0, 0, 0, None)))
+                        peer_syn = False
+                        sync_at = 0
+                        last_rx = None
+                        continue
                 if sync_at and packet.control & ACK and packet.acknowledgement == 0:
                     local_syn_acked = True
                 if pending is not None and packet.control & ACK and packet.acknowledgement == pending.sequence:
@@ -380,9 +401,13 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
                 if peer_syn and local_syn_acked and not negotiated:
                     negotiated = True
                     phase = 'identification'
-                    outgoing.append(Frame(0x1d00, b''))
-                    logging.info('iAP2 link negotiated; requesting accessory identification elapsedMs=%.1f',
-                                 (time.monotonic() - started) * 1000)
+                    start_frame = identification_state.start()
+                    if start_frame is not None:
+                        outgoing.append(start_frame)
+                    logging.info('iAP2 link negotiated; requesting accessory identification elapsedMs=%.1f '
+                                 'ackTimeoutMs=%.0f maxRetransmit=%d',
+                                 (time.monotonic() - started) * 1000,
+                                 ack_timeout_s * 1000, max_retransmissions)
                 if packet.control & EAK:
                     logging.warning('peer extended ACK; probe has no queued control packets')
                 if packet.control & ~(ACK) == 0 and packet.payload is not None:
@@ -401,58 +426,67 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
                                     # next; credentials and auth are never logged.
                                     logging.info('CSM rx body=%s', payload_hex(frame.body, 4096))
                                 if frame.message_id == 0x1d01:
-                                    identity = {}
-                                    try:
-                                        identification_parameters = frame.parameters()
-                                    except ValueError as error:
-                                        head_unit_identity_received = True
-                                        logging.warning('head-unit identity unavailable: malformed identification message (%s)',
-                                                        type(error).__name__)
-                                        # Continue the normal iAP2 identification
-                                        # exchange even when optional identity
-                                        # data cannot be decoded.
-                                        outgoing.extend([Frame(0x1d02, b''), Frame(0xaa00, b'')])
-                                        continue
+                                    accepted, response_frame, id_summary = identification_state.process_info(
+                                        frame, strict=False)
                                     head_unit_identity_received = True
-                                    for parameter in identification_parameters:
-                                        if parameter.id in (0, 1, 2):
-                                            identity[parameter.id] = text_value(parameter.payload)
-                                        elif parameter.id in (6, 7):
-                                            if len(parameter.payload) % 2:
-                                                raise ValueError('invalid supported-message list')
-                                            ids = list(struct.unpack('>' + 'H' * (len(parameter.payload) // 2), parameter.payload))
-                                            logging.info('accessory %s message IDs=%s',
-                                                         'sent' if parameter.id == 6 else 'received',
-                                                         ','.join('0x%04x' % value for value in ids))
-                                            if parameter.id == 7:
-                                                peer_received_messages = set(ids)
-                                            else:
-                                                peer_sent_messages = set(ids)
-                                    # IdentificationInformation is optional in
-                                    # practice and some accessories omit one or
-                                    # more strings.  Record explicit unknowns,
-                                    # then continue with the protocol IDs.
+                                    if not accepted:
+                                        logging.warning('head-unit identification rejected reasons=%s; '
+                                                        'requesting resubmission on same link',
+                                                        id_summary['local_rejection_reasons'])
+                                        if response_frame is not None:
+                                            outgoing.append(response_frame)
+                                        continue
+                                    peer_sent_messages = set(identification_state.sent_messages)
+                                    peer_received_messages = set(identification_state.received_messages)
+                                    if peer_sent_messages:
+                                        logging.info('accessory sent message IDs=%s',
+                                                     ','.join('0x%04x' % value for value in sorted(peer_sent_messages)))
+                                    if peer_received_messages:
+                                        logging.info('accessory received message IDs=%s',
+                                                     ','.join('0x%04x' % value for value in sorted(peer_received_messages)))
                                     head_unit_identity.update({
-                                        'name': identity.get(0) or None,
-                                        'model': identity.get(1) or None,
-                                        'manufacturer': identity.get(2) or None,
+                                        'name': id_summary['name'] or None,
+                                        'model': id_summary['model'] or None,
+                                        'manufacturer': id_summary['manufacturer'] or None,
                                     })
-                                    logging.info('head-unit identity name=%r model=%r manufacturer=%r',
+                                    logging.info('head-unit identity name=%r model=%r manufacturer=%r '
+                                                 'required_ok=%d/12 components=%s power=%s max_ma=%s',
                                                  head_unit_identity['name'] or '<unknown>',
                                                  head_unit_identity['model'] or '<unknown>',
-                                                 head_unit_identity['manufacturer'] or '<unknown>')
+                                                 head_unit_identity['manufacturer'] or '<unknown>',
+                                                 id_summary['required_success_count'],
+                                                 id_summary['transport_components'],
+                                                 id_summary['power_source_type'],
+                                                 id_summary['max_current_ma'])
                                     if not all(head_unit_identity.values()):
                                         logging.warning('head-unit identity incomplete; missing=%s',
                                                         ','.join(key for key, value in head_unit_identity.items()
                                                                 if not value))
                                     logging.info('identification parameter ids=%s',
-                                                 [(parameter.id, len(parameter.payload))
-                                                  for parameter in identification_parameters])
-                                    parse_ea_protocols(frame)
+                                                 identification_state.present_ids)
+                                    if identification_state.present_ids:
+                                        try:
+                                            parse_ea_protocols(frame)
+                                        except ValueError:
+                                            pass
                                     if transport == 'bluetooth' and not offers_wireless_carplay(
                                             peer_sent_messages, peer_received_messages):
                                         raise UnsupportedAccessory()
                                     outgoing.extend([Frame(0x1d02, b''), Frame(0xaa00, b'')])
+                                elif frame.message_id == MSG_CANCEL_IDENTIFICATION:
+                                    identification_state.cancel()
+                                    logging.info('iAP2 identification cancelled by peer (0x1D05)')
+                                elif frame.message_id == MSG_IDENTIFICATION_UPDATE:
+                                    try:
+                                        updated = identification_state.process_update(frame)
+                                        head_unit_identity.update({
+                                            'name': identification_state.fields.get('name') or head_unit_identity['name'],
+                                            'model': identification_state.fields.get('model') or head_unit_identity['model'],
+                                            'manufacturer': identification_state.fields.get('manufacturer') or head_unit_identity['manufacturer'],
+                                        })
+                                        logging.info('iAP2 identification updated (0x1D06) fields=%s', updated)
+                                    except ValueError as error:
+                                        logging.warning('ignoring malformed 0x1D06 IdentificationUpdate: %s', error)
                                 elif frame.message_id == 0xaa01:
                                     phase = 'authentication'
                                     parameters = frame.parameters()

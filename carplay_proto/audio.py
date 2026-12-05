@@ -51,12 +51,66 @@ class AudioEncoder:
         return header+payload+nonce
 
 
+def select_audio_format_mask(info, raw_type, audio_type='media', direction='output'):
+    """Select audio format bitmask per 24A446 capability-selection rules (spec 12).
+
+    Scans info['audioFormats'] in order for entries matching raw_type:
+    - Stops at the first entry with missing/non-str audioType or exact audioType
+      match, even if its mask is 0 (never merges multiple entries).
+    - Tracks the latest preceding 'default' entry mask (0 also overwrites).
+    - Falls back to that preceding default mask only when selected mask is 0
+      and info['manufacturer'] starts with 'Apple'.
+    Returns (mask, used_fallback).
+    """
+    formats = info.get('audioFormats')
+    if not isinstance(formats, list):
+        return 0, False
+    key = 'audioInputFormats' if direction == 'input' else 'audioOutputFormats'
+    manufacturer = info.get('manufacturer')
+    is_apple = isinstance(manufacturer, str) and manufacturer.startswith('Apple')
+    prior_default = 0
+    selected = 0
+    matched = False
+    used_fallback = False
+
+    for entry in formats:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            entry_type = int(entry.get('type', -1))
+        except (TypeError, ValueError):
+            continue
+        if entry_type != raw_type:
+            continue
+        entry_audio_type = entry.get('audioType')
+        try:
+            mask = int(entry.get(key, 0) or 0)
+        except (TypeError, ValueError):
+            mask = 0
+        if not isinstance(entry_audio_type, str):
+            selected = mask
+            matched = True
+            used_fallback = True
+            break
+        if entry_audio_type == audio_type:
+            selected = mask
+            matched = True
+            break
+        if entry_audio_type == 'default':
+            prior_default = mask
+
+    if (not matched or selected == 0) and prior_default != 0 and is_apple:
+        return prior_default, True
+    return selected, used_fallback
+
+
 class AudioSender:
     def __init__(self,client,shared,info):
-        self.aac=any(int(f.get('type',0))==102 and f.get('audioType')=='media' and int(f.get('audioOutputFormats',0))&8388608 for f in info.get('audioFormats',[]))
-        self.aac_capture=None
-        supported=any(int(f.get('type',0))==100 and f.get('audioType')=='media' and int(f.get('audioOutputFormats',0))&32768
-                      for f in info.get('audioFormats',[]))
+        aac_mask, _ = select_audio_format_mask(info, 102, 'media', 'output')
+        pcm_mask, _ = select_audio_format_mask(info, 100, 'media', 'output')
+        self.aac = bool(aac_mask & 8388608)
+        self.aac_capture = None
+        supported = bool(pcm_mask & 32768)
         if not supported and not self.aac:raise ValueError('HU does not advertise PCM 48000 stereo on main audio')
         tcp=client.sock.sock
         self.sock=socket.socket(tcp.family,socket.SOCK_DGRAM)
