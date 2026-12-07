@@ -158,20 +158,29 @@ class CallAudioRouter:
             self.applied = False
         if not self.profile_requested and self.attempts < 3 and time.monotonic() >= self.profile_retry_at:
             self.attempts += 1
-            self.profile_retry_at = time.monotonic() + 6
             device = network_interface(network_object(self.system, 'org.bluez', target), 'org.bluez.Device1')
             owner = self.system.get_name_owner('org.bluez')
+            connected_now = True
             try:
                 device.ConnectProfile(HFP_HEADSET, timeout=6)
                 self.profile_device, self.profile_owner = target, owner
             except Exception as error:
                 name = getattr(error, 'get_dbus_name', lambda: type(error).__name__)()
                 if name != 'org.bluez.Error.AlreadyConnected':
+                    connected_now = False
+                    if name == 'org.bluez.Error.InProgress':
+                        self.attempts -= 1
+                        self.profile_retry_at = time.monotonic() + 3
+                    else:
+                        self.profile_retry_at = time.monotonic() + 6
                     self.report('Call audio HFP connection attempt={} target={} error={}'.format(
                         self.attempts, target, name))
-                    return
-            self.profile_requested = True
-            self.report('Call audio HFP request accepted attempt={} target={}'.format(self.attempts, target))
+                    if name not in ('org.bluez.Error.InProgress', 'org.freedesktop.DBus.Error.NoReply'):
+                        return
+            if connected_now:
+                self.profile_retry_at = time.monotonic() + 6
+                self.profile_requested = True
+                self.report('Call audio HFP request accepted attempt={} target={}'.format(self.attempts, target))
         if self.stop.is_set():
             return
         # Connecting a profile can outlast the call which requested it.

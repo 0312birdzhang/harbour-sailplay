@@ -345,6 +345,34 @@ class CallAudioTests(unittest.TestCase):
         self.assertIn('PhoneOverride=True', message)
         self.assertNotIn('/call/1', message)
 
+    def test_noreply_waits_full_backoff_and_inprogress_does_not_burn_attempts(self):
+        self.features[:] = [(BLUETOOTH_OVERRIDE, 0, 0)]
+
+        def slow_noreply(*args, **kwargs):
+            self.now += 6
+            self.target_properties['Connected'] = True
+            raise BluezError('org.freedesktop.DBus.Error.NoReply')
+
+        self.device.ConnectProfile.side_effect = slow_noreply
+        self.poll()
+        self.assertEqual(self.router.attempts, 1)
+        self.assertEqual(self.device.ConnectProfile.call_count, 1)
+        # 1s later: still within 6s backoff after NoReply returned, so no immediate retry.
+        self.now += 1
+        self.poll()
+        self.assertEqual(self.device.ConnectProfile.call_count, 1)
+        # After 6s backoff, InProgress must not consume an attempt.
+        self.now += 5
+        self.device.ConnectProfile.side_effect = BluezError('org.bluez.Error.InProgress')
+        self.poll()
+        self.assertEqual(self.device.ConnectProfile.call_count, 2)
+        self.assertEqual(self.router.attempts, 1)
+        # Once the pending HFP finishes in the background, routing switches automatically.
+        self.features[:] = [(BLUETOOTH_OVERRIDE, 1, 1)]
+        self.now += 1
+        self.poll()
+        self.router.routes.Disable.assert_called_once_with(BLUETOOTH_OVERRIDE)
+
 
 if __name__ == '__main__':
     unittest.main()
