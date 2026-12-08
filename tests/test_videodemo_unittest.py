@@ -211,3 +211,23 @@ class VideoDemoTests(unittest.TestCase):
             {'type': 'hidSetInputMode', 'params': {'uuid': '0', 'hidInputMode': 0}},
             {'type': 'hidSetInputMode', 'params': {'uuid': '1', 'hidInputMode': 0}},
         ])
+
+
+class SessionCleanupTests(unittest.TestCase):
+    def test_close_failure_preserves_session_error_and_closes_remaining_resources(self):
+        from unittest.mock import Mock
+        from carplay_proto.videodemo import close_session_resources
+
+        audio = Mock()
+        audio.close.side_effect = RuntimeError('audio close failed')
+        pipeline = Mock()
+        events = Mock()
+
+        with self.assertRaisesRegex(ValueError, 'original session error'):
+            try:
+                raise ValueError('original session error')
+            finally:
+                close_session_resources((('audio', audio), ('pipeline', pipeline),
+                                         ('events', events)))
+        pipeline.close.assert_called_once_with()
+        events.close.assert_called_once_with()

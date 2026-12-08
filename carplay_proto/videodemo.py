@@ -71,6 +71,18 @@ def keep_bluetooth(info):
     return 'honda' in str(info.get('model','')).lower() or marelli_carline(info)
 
 
+
+def close_session_resources(resources):
+    """Release every session resource, preserving the original session error."""
+    for name, resource in resources:
+        if resource is None:
+            continue
+        try:
+            resource.close()
+        except Exception as error:
+            print('MEDIA teardown failed resource={} error={!r}'.format(name, error), flush=True)
+
+
 class ScreenEncoder:
     def __init__(self, shared, stream_id, packet_profile='ios', epoch_offset_secs=0, encryption='chacha'):
         if packet_profile not in ('ios', 'legacy'):
@@ -840,39 +852,25 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
         raise
     finally:
         checkpoint('teardown-start')
-        if vehicle_theme:
-            vehicle_theme.close()
-        if iap_tunnel:
-            iap_tunnel.close()
-        if media:media.close()
-        if power:
-            power.close()
-        if call_audio:
-            call_audio.close()
-        if mobile_data:
-            mobile_data.close()
-        if audio:
-            audio.close()
-        if ended_audio:
-            ended_audio.close()
-        if feedback:
-            feedback.close()
-        if udp_keepalive:
-            udp_keepalive.close()
-        if screen:
-            screen.close()
-        if commands:
-            commands.close()
-        if pipeline:
-            pipeline.close()
-        if video:
-            video.close()
-        if events:
-            events.close()
-        if touch:
-            touch.close()
-        if hid_nav:
-            hid_nav.close()
+        close_session_resources((
+            ('vehicle_theme', vehicle_theme),
+            ('iap_tunnel', iap_tunnel),
+            ('media', media),
+            ('power', power),
+            ('call_audio', call_audio),
+            ('mobile_data', mobile_data),
+            ('audio', audio),
+            ('ended_audio', ended_audio),
+            ('feedback', feedback),
+            ('udp_keepalive', udp_keepalive),
+            ('screen', screen),
+            ('commands', commands),
+            ('pipeline', pipeline),
+            ('video', video),
+            ('events', events),
+            ('touch', touch),
+            ('hid_nav', hid_nav),
+        ))
         try:
             client.request('TEARDOWN','/')
         except Exception:
