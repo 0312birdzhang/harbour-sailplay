@@ -134,8 +134,8 @@ Item {
         delegate: Rectangle {
             objectName: pane.rowName
             property bool lit: pane.lit(modelData)
-            width: Math.min(220 * pane.uiScale, Math.max(150 * pane.uiScale, horizontalRow.height * 0.72))
-            height: horizontalRow.height
+            width: 220 * pane.uiScale
+            height: Math.min(horizontalRow.height, width + 86 * pane.uiScale)
             radius: 14 * pane.uiScale; clip: true
             color: rowCardArea.pressed ? pane.tint(palette.highlightColor, 0.3)
                  : lit ? pane.tint(palette.highlightColor, 0.16) : pane.tint(palette.highlightBackgroundColor, 0.55)
@@ -145,7 +145,7 @@ Item {
                 sourceComponent: picture
                 x: 10 * pane.uiScale; y: 10 * pane.uiScale
                 width: parent.width - 20 * pane.uiScale
-                height: Math.max(60 * pane.uiScale, parent.height - 84 * pane.uiScale)
+                height: width
                 onLoaded: { item.source = modelData.image || ""; item.label = pane.plain(modelData.title) }
             }
             Loader {
@@ -260,7 +260,7 @@ Item {
         property int columns: Math.max(1, Math.floor((pane.width + gap) / ((wide ? 420 : 205) * pane.uiScale + gap)))
         property real cardWidth: Math.floor((pane.width + gap) / columns - gap)
         property real cardHeight: (wide ? 124 : 204) * pane.uiScale
-        visible: pane.layout !== "list"
+        visible: pane.layout === "grid" || pane.layout === "wide"
         width: columns * (cardWidth + gap); height: parent.height
         cellWidth: cardWidth + gap; cellHeight: cardHeight + gap
         clip: true; boundsBehavior: Flickable.StopAtBounds
