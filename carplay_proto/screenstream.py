@@ -11,16 +11,19 @@ from .videodemo import ScreenEncoder
 
 class ScreenStream:
     def __init__(self, client, address, interface, shared, display, video, stream_id, width=1920, height=720, request_keyframe=None, packet_profile='ios',
-                 resume_record=True):
+                 resume_record=True, keepalive_stats=False, fps=30, epoch_offset_secs=0):
         self.packet_profile=packet_profile
         self.resume_record=resume_record
+        self.keepalive_stats=keepalive_stats
+        self.fps=fps
+        self.epoch_offset_secs=epoch_offset_secs
         self.width,self.height=width,height
         self.client, self.address, self.interface = client, address, interface
         self.shared, self.display = shared, display
         self.video = video
         self.desired_owner=1
         self.reopen_required=False
-        self.encoder = ScreenEncoder(shared, stream_id, self.packet_profile)
+        self.encoder = ScreenEncoder(shared, stream_id, self.packet_profile, epoch_offset_secs=self.epoch_offset_secs)
         self.config = None
         self.need_idr = True
         self.last_keepalive = time.monotonic()
@@ -81,7 +84,7 @@ class ScreenStream:
                 raise RuntimeError('screen resume SETUP rejected')
             stream = next(s for s in plistlib.loads(body)['streams'] if s['type'] == 110)
             self.video = connect(self.address, int(stream['dataPort']), self.interface).sock
-            self.encoder = ScreenEncoder(self.shared, stream_id, self.packet_profile)
+            self.encoder = ScreenEncoder(self.shared, stream_id, self.packet_profile, epoch_offset_secs=self.epoch_offset_secs)
             self.config, self.need_idr = None, True
             if self.resume_record:
                 try:
@@ -109,6 +112,32 @@ class ScreenStream:
                     print('Keyframe request after screen resume failed: {}: {}'.format(
                         type(error).__name__, error), flush=True)
 
+    def _send_keepalive_locked(self, now):
+        if now - self.last_keepalive < 1:
+            return False
+        if self.keepalive_stats:
+            stats = plistlib.dumps({
+                'txUsageAvg': 0.0,
+                'encoderCurrentFPS': float(self.fps),
+                'sentFramesAvg': float(self.fps),
+                'queuedFramesAvg': 0.0,
+                'lossAvg': 0.0,
+            }, fmt=plistlib.FMT_BINARY)
+            header = bytearray(128)
+            struct.pack_into('<IB', header, 0, len(stats), 5)
+            struct.pack_into('<f', header, 124, float(len(stats)))
+            self.video.sendall(bytes(header) + stats)
+        else:
+            self.video.sendall(struct.pack('<IB', 0, 2) + bytes(123))
+        self.last_keepalive = now
+        return True
+
+    def send_keepalive_if_due(self):
+        with self.lock:
+            if self.video is None or self.desired_owner != 1 or self.need_idr:
+                return False
+            return self._send_keepalive_locked(time.monotonic())
+
     def send(self, config, nals, timestamp):
         with self.lock:
             if self.video is None or self.desired_owner!=1:
@@ -122,10 +151,7 @@ class ScreenStream:
             if self.need_idr:
                 print('Screen stream starts from IDR', flush=True)
                 self.need_idr = False
-            now = time.monotonic()
-            if now - self.last_keepalive >= 1:
-                self.video.sendall(struct.pack('<IB', 0, 2) + bytes(123))
-                self.last_keepalive = now
+            self._send_keepalive_locked(time.monotonic())
             return True
 
     def close(self):

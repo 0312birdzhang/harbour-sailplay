@@ -9,6 +9,7 @@ import os
 import stat
 import copy
 from . import crypto
+from .airplaytiming import ntp_epoch_offset, ntp_timestamp
 from .controlcipher import ControlCipher
 from .rtspclient import EncryptedSocket, connect
 
@@ -71,20 +72,33 @@ def keep_bluetooth(info):
 
 
 class ScreenEncoder:
-    def __init__(self, shared, stream_id, packet_profile='ios'):
+    def __init__(self, shared, stream_id, packet_profile='ios', epoch_offset_secs=0, encryption='chacha'):
         if packet_profile not in ('ios', 'legacy'):
             raise ValueError('unknown screen packet profile')
+        if encryption not in ('chacha', 'aes-ctr'):
+            raise ValueError('unknown screen encryption mode')
         self.packet_profile = packet_profile
-        self.key = crypto.hkdf_sha512(shared, ('DataStream-Salt'+str(stream_id)).encode(),
-                                     b'DataStream-Output-Encryption-Key',32)
+        self.epoch_offset_secs = epoch_offset_secs
+        self.encryption = encryption
         self.counter = 0
-        from .nativecrypto import NativeChaCha
-        self.native = NativeChaCha(self.key)
+        if encryption == 'aes-ctr':
+            import hashlib
+            from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+            session_key = shared[:16] if shared else bytes(16)
+            key = hashlib.sha512(b'AirPlayStreamKey' + str(stream_id).encode() + session_key).digest()[:16]
+            iv = hashlib.sha512(b'AirPlayStreamIV' + str(stream_id).encode() + session_key).digest()[:16]
+            self.key = key
+            self.native = None
+            self._aes_encryptor = Cipher(algorithms.AES(key), modes.CTR(iv)).encryptor()
+        else:
+            self.key = crypto.hkdf_sha512(shared, ('DataStream-Salt'+str(stream_id)).encode(),
+                                         b'DataStream-Output-Encryption-Key',32)
+            from .nativecrypto import NativeChaCha
+            self.native = NativeChaCha(self.key)
+            self._aes_encryptor = None
 
-    @staticmethod
-    def _timestamp(timestamp_ns):
-        seconds, fraction = divmod(timestamp_ns,1000000000)
-        return (seconds << 32) | ((fraction << 32)//1000000000)
+    def _timestamp(self, timestamp_ns):
+        return ntp_timestamp(timestamp_ns, self.epoch_offset_secs)
 
     def _header(self,size,payload_type,timestamp_ns,width,height,idr=False):
         # AirPlay screen packets: little-endian size, 2-byte type, 2-byte
@@ -122,8 +136,12 @@ class ScreenEncoder:
     def frame(self, nals, timestamp_ns, width, height):
         body = b''.join(struct.pack('>I',len(n))+n for n in nals)
         idr = any(n and (n[0] & 31) == 5 for n in nals)
-        header = self._header(len(body)+16,0,timestamp_ns,width,height,idr)
-        encrypted = self.native.seal(crypto.nonce64(self.counter),body,bytes(header))
+        if self.encryption == 'aes-ctr':
+            header = self._header(len(body),0,timestamp_ns,width,height,idr)
+            encrypted = self._aes_encryptor.update(body)
+        else:
+            header = self._header(len(body)+16,0,timestamp_ns,width,height,idr)
+            encrypted = self.native.seal(crypto.nonce64(self.counter),body,bytes(header))
         self.counter += 1
         return bytes(header)+encrypted
 
@@ -285,7 +303,7 @@ class ScreenFeedback:
         self.thread.start()
 
     def run(self):
-        next_feedback=time.monotonic()+2
+        next_feedback=time.monotonic()
         while not self.stop.wait(0.1):
             try:
                 returning=self.commands and self.commands.return_requested()
@@ -352,10 +370,15 @@ class ScreenFeedback:
                     self.try_reopen()
                 if self.reopen_at is not None and time.monotonic()>=self.reopen_at:
                     self.try_reopen()
+                if self.screen is not None and hasattr(self.screen, 'send_keepalive_if_due'):
+                    try:
+                        self.screen.send_keepalive_if_due()
+                    except OSError:
+                        pass
                 if time.monotonic()<next_feedback:
                     continue
                 status,_,body=self.client.request('POST','/feedback',headers={'User-Agent':'AirPlay/566.25.21'})
-                next_feedback=time.monotonic()+2
+                next_feedback=time.monotonic()+1
                 print('Screen feedback status={} bytes={}'.format(status,len(body)),flush=True)
             except Exception as error:
                 print('Screen feedback failed: {}: {}'.format(type(error).__name__,error),flush=True)
@@ -417,8 +440,64 @@ def disable_bluetooth(client,address):
     if status!=200 or result!=0:raise RuntimeError('Bluetooth handoff rejected')
 
 
+class UdpKeepAlive:
+    """Send 4-byte AirPlay UDP keepAlive pings every 5s to keepAlivePort."""
+
+    def __init__(self, address, port, interface, interval=5.0):
+        self.interval = interval
+        self.stop = threading.Event()
+        family = socket.AF_INET6 if ':' in address else socket.AF_INET
+        self.sock = socket.socket(family, socket.SOCK_DGRAM)
+        dest = (address.split('%')[0], int(port), 0, socket.if_nametoindex(interface)) if family == socket.AF_INET6 else (address, int(port))
+        self.dest = dest
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+        print('UDP keepAlive started peer={} port={} interval={}s'.format(address, port, interval), flush=True)
+
+    def run(self):
+        ping = b'\x00\x04\x00\x00'
+        while not self.stop.is_set():
+            try:
+                self.sock.sendto(ping, self.dest)
+            except OSError as error:
+                if not self.stop.is_set():
+                    print('UDP keepAlive send failed: {}'.format(error), flush=True)
+                return
+            if self.stop.wait(self.interval):
+                return
+
+    def close(self):
+        self.stop.set()
+        self.thread.join(1)
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+def arm_hid_devices(client, info):
+    """Send hidSetInputMode=0 for each /info hidDevice so strict HUs report touch/keys."""
+    devices = info.get('hidDevices')
+    if not isinstance(devices, list):
+        return
+    headers = {'Content-Type': 'application/x-apple-binary-plist'}
+    for dev in devices:
+        if not isinstance(dev, dict) or 'uuid' not in dev:
+            continue
+        uuid_val = dev['uuid']
+        payload = {'type': 'hidSetInputMode', 'params': {'uuid': uuid_val, 'hidInputMode': 0}}
+        try:
+            status, _, _ = client.request('POST', '/command',
+                                          plistlib.dumps(payload, fmt=plistlib.FMT_BINARY), headers)
+            print('HID input mode armed uuid={!r} status={}'.format(uuid_val, status), flush=True)
+        except Exception as error:
+            print('HID input mode arm failed uuid={!r}: {}: {}'.format(
+                uuid_val, type(error).__name__, error), flush=True)
+
+
 def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=15,live=False,on_activity=None,bluetooth_address=None,iap_link=None,bluetooth_device=None):
     session_started = time.monotonic()
+    epoch_offset_secs = ntp_epoch_offset()
     phase = 'session-start'
     count = 0
     def checkpoint(stage, before=None):
@@ -441,7 +520,7 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
     if not live and (int(display['widthPixels']),int(display['heightPixels'])) != (1920,720):
         raise ValueError('demo requires 1920x720 display')
     stream_id = int.from_bytes(__import__('os').urandom(7),'big') or 1
-    touch = audio = power = media = None
+    touch = audio = power = media = hid_nav = None
     from .vehicletheme import VehicleTheme
     vehicle_theme = VehicleTheme('carplay') if live else None
     resume = threading.Event()
@@ -491,6 +570,8 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
                     print('Keyframe request failed: {}: {}'.format(type(error).__name__,error),flush=True)
             return {'status':0}
         handled=media.command(value) if media else False
+        if hid_nav and not handled:
+            handled=hid_nav.command(value)
         if touch and not handled:
             touch.command(value)
         if value.get('type')=='requestUI':
@@ -528,8 +609,15 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
     if live:
         from .mediakeys import MediaKeys
         media=MediaKeys(info.get('hidDevices',[]))
+        from .hidnav import HidNavigation
+        hid_nav=HidNavigation(info.get('hidDevices',[]))
         from .touch import TouchInput
-        touch=TouchInput(info.get('hidDevices',[]),display['uuid'],width,height)
+        try:
+            touch=TouchInput(info.get('hidDevices',[]),display['uuid'],width,height)
+        except ValueError:
+            if not hid_nav.devices:
+                raise
+            print('Touch HID absent; continuing with rotary/dpad HID navigation',flush=True)
     events = None
     video = None
     feedback = None
@@ -538,6 +626,7 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
     mobile_data = None
     commands = None
     screen = None
+    udp_keepalive = None
     try:
         if live:
             vehicle_theme.start()
@@ -555,6 +644,13 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
         events = DemoEvents(address,int(setup_info['eventPort']),interface,shared,
                             event_command)
         checkpoint(phase + '-ready', before)
+        if live and info.get('hidDevices'):
+            arm_hid_devices(client, info)
+        if setup_info.get('keepAlivePort'):
+            try:
+                udp_keepalive = UdpKeepAlive(address, int(setup_info['keepAlivePort']), interface)
+            except Exception as error:
+                print('UDP keepAlive start failed: {}: {}'.format(type(error).__name__, error), flush=True)
         first_live_frame = None
         if live:
             commands = UiCommands()
@@ -568,21 +664,10 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             first_live_frame = next(source)
             checkpoint(phase + '-first-frame-ready', before)
             print('Live screen first IDR ready: {} bytes'.format(sum(map(len,first_live_frame[1]))),flush=True)
-        # Start the session before adding streams. HSAE starts audio receive
-        # workers from SETUP only when the session's started flag is already set;
-        # RECORD after stream SETUP starts ALSA but leaves the UDP queue unread.
-        phase = 'record'
-        before = time.monotonic()
-        checkpoint(phase + '-start')
-        status,_,_ = client.request('RECORD','/')
-        checkpoint(phase + '-complete', before)
-        print('Demo RECORD before stream SETUP status={}'.format(status),flush=True)
-        if status!=200:
-            raise RuntimeError('media RECORD rejected')
         payload = {'streams':[{'type':110,'streamConnectionID':stream_id,'latencyMs':100,'uuid':display['uuid']}]}
         if live:
             from .audio import AudioSender
-            audio=AudioSender(client,shared,info)
+            audio=AudioSender(client,shared,info,epoch_offset_secs=epoch_offset_secs)
             if bluetooth_address and not keep_bluetooth(info):
                 phase = 'bluetooth-handoff'
                 before = time.monotonic()
@@ -613,6 +698,17 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             checkpoint(phase + '-start')
             audio.prepare()
             checkpoint(phase + '-ready', before)
+        # Start the session before adding streams. HSAE starts audio receive
+        # workers from SETUP only when the session's started flag is already set;
+        # RECORD after stream SETUP starts ALSA but leaves the UDP queue unread.
+        phase = 'record'
+        before = time.monotonic()
+        checkpoint(phase + '-start')
+        status,_,_ = client.request('RECORD','/')
+        checkpoint(phase + '-complete', before)
+        print('Demo RECORD before stream SETUP status={}'.format(status),flush=True)
+        if status!=200:
+            raise RuntimeError('media RECORD rejected')
         phase = 'screen-setup'
         before = time.monotonic()
         checkpoint(phase + '-start')
@@ -665,12 +761,14 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
                 call_audio.start()
         packet_profile = screen_packet_profile(info)
         print('Screen packet profile={}'.format(packet_profile),flush=True)
-        encoder = ScreenEncoder(shared,stream_id,packet_profile)
+        encoder = ScreenEncoder(shared,stream_id,packet_profile,epoch_offset_secs=epoch_offset_secs)
         if live:
             from .screenstream import ScreenStream
             screen=ScreenStream(client,address,interface,shared,display,video,stream_id,width,height,
                                 request_keyframe=pipeline.request_keyframe,packet_profile=packet_profile,
-                                resume_record=not marelli_carline(info))
+                                resume_record=not marelli_carline(info),
+                                keepalive_stats=bool(info.get('keepAliveSendStatsAsBody')),fps=fps,
+                                epoch_offset_secs=epoch_offset_secs)
             feedback=ScreenFeedback(client,commands,modes,resume,screen,resource_changed,audio,duck,mode_lock,mode_revision,
                                     reopen_audio=marelli_carline(info))
         if live:
@@ -725,6 +823,7 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
                 raise
             count+=1
             if count==1:
+                keyframe_request[0]=0.0
                 print('Screen first IDR sent',flush=True)
                 checkpoint('first-video-frame-sent')
                 if audio and media:media.started()
@@ -758,6 +857,8 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             ended_audio.close()
         if feedback:
             feedback.close()
+        if udp_keepalive:
+            udp_keepalive.close()
         if screen:
             screen.close()
         if commands:
@@ -770,6 +871,8 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             events.close()
         if touch:
             touch.close()
+        if hid_nav:
+            hid_nav.close()
         try:
             client.request('TEARDOWN','/')
         except Exception:

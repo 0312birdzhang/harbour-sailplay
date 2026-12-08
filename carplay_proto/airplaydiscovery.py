@@ -11,6 +11,26 @@ SERVICES = ((b'_airplay', b'_tcp', b'local'),
             (b'_carplay', b'_tcp', b'local'))
 Record = collections.namedtuple('Record', 'name kind value ttl')
 
+HK_PAIRING_AND_ENCRYPT_BIT = 1 << 38
+
+
+def airplay_supports_homekit(features):
+    """Return True if an AirPlay features bitmask (int or 'low,high' str) advertises bit 38."""
+    if features is None:
+        return True
+    if isinstance(features, int):
+        mask = features
+    elif isinstance(features, str):
+        parts = [p.strip() for p in features.split(',') if p.strip()]
+        if not parts:
+            return True
+        low = int(parts[0], 0)
+        high = int(parts[1], 0) if len(parts) > 1 else 0
+        mask = low | (high << 32)
+    else:
+        return True
+    return bool(mask & HK_PAIRING_AND_ENCRYPT_BIT)
+
 
 def _read_name(packet, offset):
     labels = []

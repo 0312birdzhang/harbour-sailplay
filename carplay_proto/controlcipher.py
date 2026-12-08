@@ -21,7 +21,10 @@ from . import crypto
 
 HEADER_BYTES = 2
 TAG_BYTES = crypto.TAG_BYTES
-MAX_PAYLOAD_BYTES = 0x4000
+# AirPlay control channel encrypted frame MTU is 1440 bytes (2B AAD length +
+# max 1422B ciphertext + 16B Poly1305 tag); larger frames trigger PayloadTooBig
+# on strict head units.
+MAX_PAYLOAD_BYTES = 1422
 FRAGMENT_BYTES = HEADER_BYTES + MAX_PAYLOAD_BYTES + TAG_BYTES
 MAX_COUNTER = 0xffffffffffffffff
 
@@ -77,11 +80,10 @@ class ControlCipher(object):
         return self._write_counter
 
     def encrypt(self, plaintext):
-        """Frame ``plaintext`` as one or more 0x4000-byte fragments.
+        """Frame ``plaintext`` as one or more MAX_PAYLOAD_BYTES fragments.
 
-        Each fragment consumes a write counter, so a 0x8001-byte message uses
-        counters 0 and 1. An empty message still produces one fragment, which
-        keeps this in step with the head unit.
+        Each fragment consumes a write counter. An empty message still produces
+        one fragment, which keeps this in step with the head unit.
         """
         plaintext = bytes(plaintext)
         out = bytearray()

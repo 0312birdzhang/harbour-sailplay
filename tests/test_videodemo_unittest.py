@@ -189,3 +189,25 @@ class VideoDemoTests(unittest.TestCase):
         self.assertEqual(pipeline.frames.call_count, 2)
         sent_nals = [call.args[1] for call in screen_cls.return_value.send.call_args_list]
         self.assertEqual(sent_nals, [[b'\x65\x80fresh']])
+
+    def test_screen_encoder_applies_ntp_epoch_offset(self):
+        epoch = 3900000000
+        encoder = ScreenEncoder(bytes(32), 1, epoch_offset_secs=epoch)
+        cfg = encoder.config(b'abcd', 1920, 720, 1500000000)
+        frame = encoder.frame([b'\x65\x80'], 2500000000, 1920, 720)
+        self.assertEqual(struct.unpack_from('<Q', cfg, 8)[0], ((epoch + 1) << 32) + (1 << 31))
+        self.assertEqual(struct.unpack_from('<Q', frame, 8)[0], ((epoch + 2) << 32) + (1 << 31))
+
+    def test_arm_hid_devices_sends_hid_set_input_mode_for_each_device(self):
+        import plistlib
+        from carplay_proto.videodemo import arm_hid_devices
+        client = Mock()
+        client.request.return_value = (200, {}, b'')
+        info = {'hidDevices': [{'uuid': '0'}, {'uuid': '1'}, {'name': 'no-uuid'}]}
+        arm_hid_devices(client, info)
+        self.assertEqual(client.request.call_count, 2)
+        sent = [plistlib.loads(call.args[2]) for call in client.request.call_args_list]
+        self.assertEqual(sent, [
+            {'type': 'hidSetInputMode', 'params': {'uuid': '0', 'hidInputMode': 0}},
+            {'type': 'hidSetInputMode', 'params': {'uuid': '1', 'hidInputMode': 0}},
+        ])

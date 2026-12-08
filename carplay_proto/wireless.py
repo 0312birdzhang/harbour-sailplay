@@ -9,16 +9,24 @@ def request_wifi_configuration():
     return Frame(0x5702, b'')
 
 
-def peer_supports_wifi_configuration_request(received_message_ids):
+def peer_supports_wifi_configuration_request(received_message_ids, sent_message_ids=None):
     """Return whether sending the optional 0x5702 request is safe.
 
-    Some head units start wireless handover from WirelessCarPlayUpdate and do
-    not implement the explicit request. Sending an unadvertised 0x5702 makes
-    those units restart iAP2 before sending CarPlayStartSession. An empty set
-    preserves the legacy behavior for peers that omit their capability list.
+    Some head units with full capability lists start wireless handover from
+    WirelessCarPlayUpdate and do not implement 0x5702. Conversely, real head
+    units with sparse lists (e.g. Audi MIB3 MMI 3315: 2 sent / 5 received)
+    omit 0x5702 yet require it to bring up AirPlay. Only skip 0x5702 when the
+    peer declares a full list (>= 10 total IDs, or >= 7 received IDs when the
+    sent list is unavailable) with no 0x57xx messages.
     """
-    received_message_ids = set(received_message_ids)
-    return not received_message_ids or 0x5702 in received_message_ids
+    received = set(received_message_ids)
+    sent = set(sent_message_ids) if sent_message_ids is not None else set()
+    declared = received | sent
+    if not declared or 0x5702 in received or any(mid >> 8 == 0x57 for mid in declared):
+        return True
+    if sent_message_ids is not None:
+        return len(declared) < 10
+    return len(received) < 7
 
 
 def offers_wireless_carplay(sent_message_ids, received_message_ids):
@@ -89,10 +97,13 @@ def parse_wifi_configuration(frame):
             if required:
                 raise ProtocolError('missing SSID')
             return None
-        if not value.endswith(b'\x00') or b'\x00' in value[:-1]:
+        if not value.endswith(b'\x00'):
+            raise ProtocolError('invalid Wi-Fi string termination')
+        stripped = value.rstrip(b'\x00')
+        if b'\x00' in stripped:
             raise ProtocolError('invalid Wi-Fi string termination')
         try:
-            return value[:-1].decode('utf-8')
+            return stripped.decode('utf-8')
         except UnicodeDecodeError:
             raise ProtocolError('invalid Wi-Fi string encoding')
 
@@ -140,7 +151,7 @@ def parse_start_session(frame, fallback_wifi=None):
             if not value.endswith(b'\x00'):
                 raise ProtocolError('unterminated IP address')
             try:
-                addresses.append(str(ipaddress.ip_address(value[:-1].decode('ascii'))))
+                addresses.append(str(ipaddress.ip_address(value.rstrip(b'\x00').decode('ascii'))))
             except (ValueError, UnicodeError):
                 raise ProtocolError('invalid start-session IP address')
         else:

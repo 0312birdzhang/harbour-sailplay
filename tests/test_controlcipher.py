@@ -34,8 +34,8 @@ def frame_parts(sealed):
 def test_wire_constants():
     assert controlcipher.HEADER_BYTES == 2
     assert controlcipher.TAG_BYTES == crypto.TAG_BYTES == 16
-    assert controlcipher.MAX_PAYLOAD_BYTES == 0x4000
-    assert controlcipher.FRAGMENT_BYTES == 0x4012
+    assert controlcipher.MAX_PAYLOAD_BYTES == 1422
+    assert controlcipher.FRAGMENT_BYTES == 1440
     assert controlcipher.MAX_COUNTER == 0xffffffffffffffff
 
 
@@ -87,16 +87,17 @@ def test_empty_plaintext_is_one_frame():
     assert cipher.write_counter == 1
 
 
-def test_payload_over_0x4000_splits_into_fragments():
-    plaintext = bytes((i * 11) & 0xff for i in range(0x4001))
+def test_payload_over_max_splits_into_fragments():
+    max_len = controlcipher.MAX_PAYLOAD_BYTES
+    plaintext = bytes((i * 11) & 0xff for i in range(max_len + 1))
     cipher = controlcipher.ControlCipher(KEY, KEY)
     sealed = cipher.encrypt(plaintext)
 
     assert len(sealed) == controlcipher.FRAGMENT_BYTES + \
         controlcipher.HEADER_BYTES + 1 + controlcipher.TAG_BYTES
     header, ciphertext, tag = frame_parts(sealed[:controlcipher.FRAGMENT_BYTES])
-    assert struct.unpack("<H", header)[0] == 0x4000
-    assert len(ciphertext) == 0x4000
+    assert struct.unpack("<H", header)[0] == max_len
+    assert len(ciphertext) == max_len
     assert len(tag) == 16
     assert cipher.decrypt(sealed) == controlcipher.Decrypted(plaintext, b"")
     assert cipher.read_counter == 2
@@ -105,14 +106,14 @@ def test_payload_over_0x4000_splits_into_fragments():
 
 def test_exact_payload_boundary_is_one_fragment():
     cipher = controlcipher.ControlCipher(KEY, KEY)
-    sealed = cipher.encrypt(b"b" * 0x4000)
+    sealed = cipher.encrypt(b"b" * controlcipher.MAX_PAYLOAD_BYTES)
     assert len(sealed) == controlcipher.FRAGMENT_BYTES
     assert cipher.write_counter == 1
 
 
 def test_counter_advances_per_fragment_not_per_message():
     cipher = controlcipher.ControlCipher(KEY, KEY)
-    for size in (0x4000, 0x4000, 1):
+    for size in (controlcipher.MAX_PAYLOAD_BYTES, controlcipher.MAX_PAYLOAD_BYTES, 1):
         cipher.encrypt(b"z" * size)
     assert cipher.write_counter == 3
 

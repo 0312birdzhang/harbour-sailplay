@@ -11,6 +11,7 @@ import subprocess
 import threading
 import time
 from . import crypto
+from .airplaytiming import ntp_epoch_offset, ntp_timestamp
 from .nativecrypto import NativeChaCha
 
 # Receiver protocol compatibility build, not the Sailfish OS release.
@@ -34,17 +35,66 @@ def audio_compat_build(path='/home/defaultuser/.config/sailplay/projection.ini')
         return AUDIO_COMPAT_BUILD
 
 
+def audio_sync_packet(seq, current_ts, next_ts, timestamp_ns, first=False, epoch_offset_secs=0):
+    """Build a 20-byte AirPlay RTCP audio sync packet (PT=84, M=1 -> 0xD4)."""
+    ntp_val = ntp_timestamp(timestamp_ns, epoch_offset_secs)
+    return struct.pack('>BBHIQI',
+                       0x90 if first else 0x80,
+                       0xd4,
+                       seq & 0xffff,
+                       current_ts & 0xffffffff,
+                       ntp_val,
+                       next_ts & 0xffffffff)
+
+
+def parse_retransmit_request(packet):
+    """Parse an AirPlay RTCP 0xD5/0xD6 retransmit request and return seq, or None."""
+    if not packet or len(packet) < 8:
+        return None
+    if (packet[0] & 0xc0) != 0x80 or packet[1] not in (0xd5, 0xd6):
+        return None
+    return struct.unpack('>H', packet[4:6])[0]
+
+
+class ResendCache:
+    """Fixed-size ring buffer of sealed RTP audio packets keyed by 16-bit seq."""
+
+    def __init__(self, capacity=512):
+        self._capacity = capacity
+        self._slots = [None] * capacity
+        self._lock = threading.Lock()
+
+    def put(self, seq, packet):
+        seq &= 0xffff
+        with self._lock:
+            self._slots[seq % self._capacity] = (seq, packet)
+
+    def get(self, seq):
+        seq &= 0xffff
+        with self._lock:
+            entry = self._slots[seq % self._capacity]
+            if entry is not None and entry[0] == seq:
+                return entry[1]
+            return None
+
+    def clear(self):
+        with self._lock:
+            self._slots = [None] * self._capacity
+
+
 class AudioEncoder:
     def __init__(self,shared,stream_id):
         key=crypto.hkdf_sha512(shared,('DataStream-Salt'+str(stream_id)).encode(),b'DataStream-Output-Encryption-Key',32)
-        self.cipher=NativeChaCha(key);self.counter=0;self.sequence=0;self.timestamp=0
+        self.cipher=NativeChaCha(key);self.counter=0;self.sequence=0;self.timestamp=0;self.marker_pending=True
     def packet(self,pcm_le):
         if len(pcm_le)%4:raise ValueError('unaligned stereo PCM')
         pcm=array.array('h');pcm.frombytes(pcm_le)
         if __import__('sys').byteorder=='little':pcm.byteswap()
         return self.encoded_packet(pcm.tobytes(),100,len(pcm_le)//4)
-    def encoded_packet(self,data,payload_type=96,samples=1024):
-        header=struct.pack('>BBHII',128,payload_type,self.sequence,self.timestamp,0)
+    def encoded_packet(self,data,payload_type=102,samples=1024):
+        pt_byte=payload_type | (0x80 if self.marker_pending else 0)
+        self.marker_pending=False
+        header=struct.pack('>BBHII',128,pt_byte,self.sequence,self.timestamp,0)
         nonce=self.counter.to_bytes(8,'little')
         payload=self.cipher.seal(bytes(4)+nonce,data,header[4:12])
         self.sequence=(self.sequence+1)&65535;self.timestamp=(self.timestamp+samples)&0xffffffff;self.counter+=1
@@ -105,19 +155,31 @@ def select_audio_format_mask(info, raw_type, audio_type='media', direction='outp
 
 
 class AudioSender:
-    def __init__(self,client,shared,info):
+    def __init__(self,client,shared,info,epoch_offset_secs=None):
         aac_mask, _ = select_audio_format_mask(info, 102, 'media', 'output')
         pcm_mask, _ = select_audio_format_mask(info, 100, 'media', 'output')
-        self.aac = bool(aac_mask & 8388608)
+        if aac_mask & 8388608:
+            self.aac, self.sample_rate, self.audio_format = True, 48000, 8388608
+        elif aac_mask & 4194304:
+            self.aac, self.sample_rate, self.audio_format = True, 44100, 4194304
+        elif pcm_mask & 32768:
+            self.aac, self.sample_rate, self.audio_format = False, 48000, 32768
+        elif pcm_mask & 2048:
+            self.aac, self.sample_rate, self.audio_format = False, 44100, 2048
+        else:
+            raise ValueError('HU does not advertise PCM or AAC-LC 48000/44100 stereo on main audio')
         self.aac_capture = None
-        supported = bool(pcm_mask & 32768)
-        if not supported and not self.aac:raise ValueError('HU does not advertise PCM 48000 stereo on main audio')
         tcp=client.sock.sock
         self.sock=socket.socket(tcp.family,socket.SOCK_DGRAM)
         self.control=None
+        self.control_thread=None
+        self.sync_sock=None
+        self.sync_thread=None
+        self.resend_cache=ResendCache()
+        self.epoch_offset_secs=ntp_epoch_offset() if epoch_offset_secs is None else epoch_offset_secs
         try:
             local=list(tcp.getsockname());local[1]=0;self.sock.bind(tuple(local));self.sock.settimeout(.5)
-            self.control=socket.socket(tcp.family,socket.SOCK_DGRAM);self.control.bind(tuple(local))
+            self.control=socket.socket(tcp.family,socket.SOCK_DGRAM);self.control.bind(tuple(local));self.control.settimeout(.5)
             self.stream_id=int.from_bytes(os.urandom(7),'big') or 1
             self.encoder=AudioEncoder(shared,self.stream_id)
         except Exception:
@@ -130,19 +192,86 @@ class AudioSender:
         self.receiver_info=info
         self.shared=shared;self.send_lock=threading.Lock()
     def description(self):
-        return {'type':102 if self.aac else 100,'streamConnectionID':self.stream_id,'audioFormat':8388608 if self.aac else 32768,'audioType':'media',
-                'audioLatencyMs':1000 if self.aac else 100,'ct':4 if self.aac else 1,'sr':48000,'ch':2,'input':False,'controlPort':self.control.getsockname()[1],
+        return {'type':102 if self.aac else 100,'streamConnectionID':self.stream_id,'audioFormat':self.audio_format,'audioType':'media',
+                'audioLatencyMs':1000 if self.aac else 100,'ct':4 if self.aac else 1,'sr':self.sample_rate,'ch':2,'input':False,'controlPort':self.control.getsockname()[1],
                 'spf':1024 if self.aac else 352}
+    def _start_control_reader(self):
+        def run_control():
+            resends = 0
+            while not self.stop.is_set():
+                try:
+                    data, _ = self.control.recvfrom(256)
+                except socket.timeout:
+                    continue
+                except OSError:
+                    return
+                seq = parse_retransmit_request(data)
+                if seq is None:
+                    continue
+                cached = self.resend_cache.get(seq)
+                if cached is None:
+                    continue
+                with self.send_lock:
+                    if not self.torn_down:
+                        try:
+                            self.sock.send(cached)
+                            resends += 1
+                            if resends <= 5 or resends % 50 == 0:
+                                print('Audio RTCP resend seq={} total={}'.format(seq, resends), flush=True)
+                        except OSError:
+                            pass
+        self.control_thread = threading.Thread(target=run_control, daemon=True)
+        self.control_thread.start()
+    def _start_sync(self,peer,control_port):
+        if not control_port or int(control_port) <= 0:
+            return
+        try:
+            sock = socket.socket(self.sock.family, socket.SOCK_DGRAM)
+            dest = list(peer); dest[1] = int(control_port)
+            sock.connect(tuple(dest))
+        except OSError as error:
+            print('Audio RTCP sync socket failed: {}'.format(error), flush=True)
+            return
+        self.sync_sock = sock
+        spf = 1024 if self.aac else 352
+        def run_sync():
+            seq = 0
+            first = True
+            while not self.stop.is_set():
+                try:
+                    with self.send_lock:
+                        torn_down = self.torn_down
+                        next_ts = self.encoder.timestamp
+                    if not torn_down:
+                        current_ts = max(0, next_ts - spf)
+                        pkt = audio_sync_packet(seq, current_ts, next_ts, time.monotonic_ns(),
+                                                first=first, epoch_offset_secs=self.epoch_offset_secs)
+                        sock.send(pkt)
+                        if first:
+                            print('Audio RTCP 0xD4 sync started controlPort={} ts={}->{}'.format(
+                                control_port, current_ts, next_ts), flush=True)
+                            first = False
+                        seq = (seq + 1) & 0xffff
+                except OSError as error:
+                    if not self.stop.is_set():
+                        print('Audio RTCP 0xD4 sync stopped: {}'.format(error), flush=True)
+                    return
+                if self.stop.wait(1.0):
+                    return
+        self.sync_thread = threading.Thread(target=run_sync, daemon=True)
+        self.sync_thread.start()
     def start(self,response,peer):
         if int(response.get('streamConnectionID',self.stream_id))!=self.stream_id:raise ValueError('audio stream ID mismatch')
         dest=list(peer);dest[1]=int(response['dataPort']);self.sock.connect(tuple(dest))
-        print('Audio negotiated codec={} streamType={} RTPtype={}'.format('AAC-LC' if self.aac else 'PCM',102 if self.aac else 100,96 if self.aac else 100),flush=True)
+        print('Audio negotiated codec={} streamType={} RTPtype={}'.format('AAC-LC' if self.aac else 'PCM',102 if self.aac else 100,102 if self.aac else 100),flush=True)
         print('Audio transport peer={} dataPort={} receiverControlPort={} senderControlPort={} AADbytes=8 streamConnectionID={} receiverStreamConnectionID={}'.format(
             peer[0], response['dataPort'], response.get('controlPort'), self.control.getsockname()[1],
             self.stream_id, response.get('streamConnectionID')), flush=True)
         if self.process is None:self.prepare()
         self.thread=threading.Thread(target=self.run_aac if self.aac else self.run,daemon=True);self.thread.start()
-        print('Audio RTP sender started: {} 48000Hz stereo encrypted spf={}'.format('AAC-LC' if self.aac else 'PCM',1024 if self.aac else 352),flush=True)
+        self._start_control_reader()
+        self._start_sync(peer, response.get('controlPort'))
+        print('Audio RTP sender started: {} {}Hz stereo encrypted spf={}'.format('AAC-LC' if self.aac else 'PCM',self.sample_rate,1024 if self.aac else 352),flush=True)
     def suspend(self,client):
         """Temporarily tear down the media audio stream so telephony can own main audio."""
         import plistlib
@@ -193,6 +322,7 @@ class AudioSender:
                 sock.close()
                 raise
             self.stream_id=stream_id;self.encoder=AudioEncoder(self.shared,stream_id);self.sock=sock
+            self.resend_cache.clear()
             self.torn_down=False
             old.close()
             print('Audio reopen complete dataPort={} streamConnectionID={}'.format(response['dataPort'],stream_id),flush=True)
@@ -213,7 +343,7 @@ class AudioSender:
             self.process.pid,(time.monotonic()-started)*1000),flush=True)
         if self.aac:
             from .aac import AacCapture
-            self.aac_capture=AacCapture(self.process.stdout,self.stop,lambda:self.gain)
+            self.aac_capture=AacCapture(self.process.stdout,self.stop,lambda:self.gain,sample_rate=self.sample_rate)
             while True:
                 self.initial_aac=self.aac_capture.reader.frame(max(.1,timeout-(time.monotonic()-started)))
                 if time.monotonic()-started>=4:break
@@ -239,7 +369,9 @@ class AudioSender:
     def _send_packet(self,build_packet):
         with self.send_lock:
             if self.torn_down:return 'skipped'
+            seq = self.encoder.sequence
             packet=build_packet()
+            self.resend_cache.put(seq, packet)
             try:
                 self.sock.send(packet)
             except (TimeoutError,BlockingIOError):
@@ -249,6 +381,10 @@ class AudioSender:
     def run(self):
         buf=getattr(self,'initial_pcm',b'');count=0;deadline=time.monotonic();last=time.monotonic();peak=0;capture_peak=0
         last_read=last;last_send=None;read_gap=send_gap=0;resets=0;send_timeouts=0;consecutive_timeouts=0
+        ratecv_state=None
+        if self.sample_rate != 48000 and buf:
+            import audioop
+            buf, ratecv_state = audioop.ratecv(buf, 2, 2, 48000, self.sample_rate, None)
         try:
             while not self.stop.is_set():
                 if len(buf)<1408:
@@ -257,6 +393,9 @@ class AudioSender:
                     data=os.read(self.process.stdout.fileno(),16384)
                     if not data:raise EOFError('playback capture ended')
                     now=time.monotonic();read_gap=max(read_gap,now-last_read);last_read=now
+                    if self.sample_rate != 48000:
+                        import audioop
+                        data, ratecv_state = audioop.ratecv(data, 2, 2, 48000, self.sample_rate, ratecv_state)
                     buf+=data
                 while len(buf)>=1408 and not self.stop.is_set():
                     chunk,buf=buf[:1408],buf[1408:]
@@ -279,7 +418,7 @@ class AudioSender:
                         consecutive_timeouts=0
                     sent=time.monotonic()
                     if last_send is not None:send_gap=max(send_gap,sent-last_send)
-                    last_send=sent;deadline+=352/48000;count+=1
+                    last_send=sent;deadline+=352/self.sample_rate;count+=1
                     if time.monotonic()-last>=10:
                         print('Audio RTP packets={} peak={} capturePeak={} senderGain={} captureGapMs={:.1f} sendGapMs={:.1f} pacingResets={} bufferedFrames={} sendTimeouts={}'.format(
                             count,peak,capture_peak,gain,read_gap*1000,send_gap*1000,resets,len(buf)//4,send_timeouts),flush=True)
@@ -305,9 +444,9 @@ class AudioSender:
                     consecutive_timeouts=0
                 sent=time.monotonic()
                 if previous is not None:gap=max(gap,sent-previous)
-                previous=sent;deadline+=1024/48000;count+=1
+                previous=sent;deadline+=1024/self.sample_rate;count+=1
                 if sent-last>=10:
-                    print('Audio AAC RTP packets={} capturePeak={} senderGain={} sendGapMs={:.1f} framesPerPacket=1024 RTPtype=96 silenceFrames={} droppedFrames={} sendTimeouts={}'.format(count,self.aac_capture.peak,self.gain,gap*1000,self.aac_capture.underrun_frames,self.aac_capture.dropped_frames,send_timeouts),flush=True)
+                    print('Audio AAC RTP packets={} capturePeak={} senderGain={} sendGapMs={:.1f} framesPerPacket=1024 RTPtype=102 silenceFrames={} droppedFrames={} sendTimeouts={}'.format(count,self.aac_capture.peak,self.gain,gap*1000,self.aac_capture.underrun_frames,self.aac_capture.dropped_frames,send_timeouts),flush=True)
                     last=sent;gap=0;self.aac_capture.peak=0;send_timeouts=0
                 frame=self.aac_capture.reader.frame()
         except Exception as error:
@@ -330,6 +469,9 @@ class AudioSender:
         with self.send_lock:
             self.torn_down=True
             self.sock.close()
+        if self.sync_thread:self.sync_thread.join(1)
+        if self.sync_sock:self.sync_sock.close()
+        if self.control_thread:self.control_thread.join(1)
         self.control.close()
         if self.log:self.log.close()
 

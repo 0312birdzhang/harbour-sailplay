@@ -19,15 +19,17 @@ def trim_pcm_backlog(data):
 
 
 class AdtsReader:
-    def __init__(self,stream):self.stream=stream;self.buffer=bytearray()
+    def __init__(self,stream,sample_rate=48000):
+        self.stream=stream;self.buffer=bytearray()
+        self.expected_sr_index=4 if sample_rate==44100 else 3
     def frame(self,timeout=10):
         end=time.monotonic()+timeout
         while True:
             if len(self.buffer)>=7:
                 b=self.buffer
                 if b[0]!=255 or b[1]&246!=240:raise ValueError('invalid ADTS sync')
-                if (b[2]>>2)&15!=3 or ((b[2]&1)<<2 | b[3]>>6)!=2:
-                    raise ValueError('AAC must be 48kHz stereo')
+                if (b[2]>>2)&15!=self.expected_sr_index or ((b[2]&1)<<2 | b[3]>>6)!=2:
+                    raise ValueError('AAC sample rate/channel mismatch')
                 if (b[2]>>6)!=1 or b[6]&3:raise ValueError('AAC-LC single raw block required')
                 size=((b[3]&3)<<11)|(b[4]<<3)|(b[5]>>5)
                 header=7 if b[1]&1 else 9
@@ -42,16 +44,17 @@ class AdtsReader:
             self.buffer.extend(data)
 
 class AacCapture:
-    def __init__(self,source,stop,gain):
+    def __init__(self,source,stop,gain,sample_rate=48000):
         self.source=source;self.stop=stop;self.gain=gain;self.peak=0;self.error=None
+        self.sample_rate=sample_rate
         self.process=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error',
             '-f','s16le','-ar','48000','-ac','2','-probesize','32','-analyzeduration','0',
-            '-i','pipe:0','-c:a','aac','-profile:a','aac_low','-b:a','256k',
+            '-i','pipe:0','-ar',str(sample_rate),'-c:a','aac','-profile:a','aac_low','-b:a','256k',
             '-flush_packets','1','-f','adts','pipe:1'],
             stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0)
         self.underrun_frames=0;self.dropped_frames=0
         self.log_thread=threading.Thread(target=self.log_errors,daemon=True);self.log_thread.start()
-        self.reader=AdtsReader(self.process.stdout)
+        self.reader=AdtsReader(self.process.stdout,sample_rate=sample_rate)
         self.thread=threading.Thread(target=self.feed,daemon=True);self.thread.start()
     def log_errors(self):
         for line in self.process.stderr:

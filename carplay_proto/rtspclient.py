@@ -146,6 +146,24 @@ class EncryptedSocket:
         self.sock.close()
 
 
+def configure_tcp_liveness(sock):
+    """Enable TCP_NODELAY and fast keepalive/user-timeout detection (~19-20s)."""
+    for level, opt, val in (
+        (socket.IPPROTO_TCP, socket.TCP_NODELAY, 1),
+        (socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1),
+        (socket.IPPROTO_TCP, getattr(socket, 'TCP_KEEPIDLE', None), 10),
+        (socket.IPPROTO_TCP, getattr(socket, 'TCP_KEEPINTVL', None), 3),
+        (socket.IPPROTO_TCP, getattr(socket, 'TCP_KEEPCNT', None), 3),
+        (socket.IPPROTO_TCP, getattr(socket, 'TCP_USER_TIMEOUT', 18), 20000),
+    ):
+        if opt is None:
+            continue
+        try:
+            sock.setsockopt(level, opt, val)
+        except OSError:
+            pass
+
+
 def connect(address, port, interface, timeout=5, bind_device=False, source_address_wait=0,
             refused_wait=0):
     # A link-local IPv6 destination requires the Wi-Fi interface scope ID.
@@ -166,6 +184,7 @@ def connect(address, port, interface, timeout=5, bind_device=False, source_addre
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, interface.encode() + b'\0')
             destination = (address.split('%')[0], port, 0, socket.if_nametoindex(interface)) if family == socket.AF_INET6 else (address, port)
             sock.connect(destination)
+            configure_tcp_liveness(sock)
             if refused:
                 logging.info('AirPlay receiver listening address=%s port=%s refusedAttempts=%d elapsedMs=%.1f',
                              address, port, refused, (time.monotonic() - started) * 1000)

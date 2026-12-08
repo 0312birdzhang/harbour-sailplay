@@ -35,7 +35,7 @@ bool X264Encoder::init(int width, int height, int fps, int bitrate,
     param.rc.i_aq_mode = X264_AQ_VARIANCE;
     param.rc.f_aq_strength = 0.8f;
     param.b_deblocking_filter = 1;
-    param.b_intra_refresh = 1; // refresh columns gradually, without periodic IDR flashes
+    param.b_intra_refresh = 0; // standard closed-GOP IDRs; strict car decoders reject GDR without SEI
     param.i_scenecut_threshold = 0;
     // Baseline-compatible I4x4 and sub-pixel prediction preserve map labels
     // with less bitrate than ultrafast's I16-only, integer-pixel prediction.

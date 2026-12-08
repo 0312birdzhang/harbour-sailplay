@@ -89,6 +89,11 @@ class TouchInput:
         self.layouts={str(d['uuid']):touch_layout(bytes(d['hidDescriptor'])) for d in devices
                       if d.get('displayUUID')==display_uuid and 'hidDescriptor' in d}
         self.layouts={k:v for k,v in self.layouts.items() if v}
+        if not self.layouts:
+            # Some head units omit displayUUID on absolute touch HID descriptors.
+            self.layouts={str(d['uuid']):touch_layout(bytes(d['hidDescriptor'])) for d in devices
+                          if 'uuid' in d and 'hidDescriptor' in d}
+            self.layouts={k:v for k,v in self.layouts.items() if v}
         if not self.layouts: raise ValueError('no supported absolute touch HID descriptor')
         self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM)
         self.sock.setblocking(False)
@@ -110,6 +115,11 @@ class TouchInput:
                 self.debug_reports+=1
             return
         down,x,y=decode_touch(layout,bytes(value['hidReport']),self.width,self.height)
+        # Drop idle (0,0,up) reports when already released and redundant identical moves.
+        if not down and not self.down and x == 0 and y == 0:
+            return
+        if down and self.down and x == self.x and y == self.y:
+            return
         if self.debug_reports < 5:
             print('Touch report uuid={} bytes={} decoded=({}, {}, {})'.format(value.get('uuid'),bytes(value['hidReport']).hex(),down,x,y),flush=True)
             self.debug_reports+=1

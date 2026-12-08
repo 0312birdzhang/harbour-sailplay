@@ -4,7 +4,7 @@ import struct
 import subprocess
 import unittest
 from carplay_proto.aac import AdtsReader
-from carplay_proto.audio import AudioEncoder
+from carplay_proto.audio import AudioEncoder, audio_sync_packet
 from carplay_proto import crypto
 
 class AacTests(unittest.TestCase):
@@ -13,11 +13,21 @@ class AacTests(unittest.TestCase):
         encoder=AudioEncoder(shared,stream)
         payload=bytes.fromhex('211004608c1c')
         a=encoder.encoded_packet(payload);b=encoder.encoded_packet(payload)
-        self.assertEqual(struct.unpack('>BBHII',a[:12]),(128,96,0,0,0))
-        self.assertEqual(struct.unpack('>BBHII',b[:12]),(128,96,1,1024,0))
+        self.assertEqual(struct.unpack('>BBHII',a[:12]),(128,102 | 0x80,0,0,0))
+        self.assertEqual(struct.unpack('>BBHII',b[:12]),(128,102,1,1024,0))
         key=crypto.hkdf_sha512(shared,b'DataStream-Salt123',b'DataStream-Output-Encryption-Key',32)
         from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
         self.assertEqual(ChaCha20Poly1305(key).decrypt(bytes(4)+a[-8:],a[12:-8],a[4:12]),payload)
+
+    def test_audio_sync_packet_wire_format(self):
+        epoch = 3900000000
+        first = audio_sync_packet(0, 1024, 2048, 1500000000, first=True, epoch_offset_secs=epoch)
+        later = audio_sync_packet(1, 49024, 50048, 2500000000, first=False, epoch_offset_secs=epoch)
+        self.assertEqual(len(first), 20)
+        self.assertEqual(struct.unpack('>BBHIQI', first),
+                         (0x90, 0xd4, 0, 1024, ((epoch + 1) << 32) + (1 << 31), 2048))
+        self.assertEqual(struct.unpack('>BBHIQI', later),
+                         (0x80, 0xd4, 1, 49024, ((epoch + 2) << 32) + (1 << 31), 50048))
     def test_real_encoder_adts_is_stripped_and_decodable(self):
         import shutil
         if not shutil.which('ffmpeg'):self.skipTest('ffmpeg unavailable')

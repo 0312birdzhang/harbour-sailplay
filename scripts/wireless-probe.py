@@ -264,6 +264,8 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
     outgoing = []
     pending = None
     sequence = 0
+    syn_seq = None
+    last_syn_key = None
     retry_at = 0
     retries = 0
     ack_timeout_s = 1.0
@@ -291,7 +293,7 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
     now_playing_snapshot = None
     sock.settimeout(0.2)
     try:
-        authenticator = PinnedAccessory(accessory_key) if accessory_key else None
+        authenticator = PinnedAccessory(accessory_key) if (accessory_key and os.path.exists(accessory_key)) else None
         while not stop.is_set() and time.monotonic() < deadline:
             handover_retry.poll()
             if handover_started:
@@ -311,7 +313,7 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
             if not negotiated and now >= detection_deadline:
                 raise ValueError('iAP2 handshake timeout; release RFCOMM for retry')
             if sync_at and not local_syn_acked and now >= sync_at:
-                sock.sendall(encode(Packet(SYN | ACK, 0, last_rx, 0, sync_payload)))
+                sock.sendall(encode(Packet(SYN | ACK, syn_seq, last_rx, 0, sync_payload)))
                 sync_at = now + 1
             if authenticated and now_playing.subscribed and now >= now_playing_check_at:
                 now_playing_check_at = now + 2
@@ -369,32 +371,47 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
                 if packet.control & RST:
                     raise ValueError('peer reset link')
                 if packet.control & SYN:
-                    phase = 'synchronization'
-                    limits, sessions = parse_synchronization(packet.payload or b'')
-                    logging.info('peer SYN limits=%s sessions=%s', limits, sessions)
-                    controls = [s[0] for s in sessions if s[1] == 0 and s[2] in (1, 2)]
-                    if not controls:
-                        raise ValueError('peer has no compatible control session')
-                    session = controls[0]
-                    ack_timeout_s = max(0.2, min(5.0, limits[3] / 1000.0))
-                    max_retransmissions = max(3, min(10, limits[5] or 5))
-                    peer_syn = True
-                    last_rx = packet.sequence
-                    sync_payload = packet.payload
-                    sock.sendall(encode(Packet(SYN | ACK, 0, last_rx, 0, sync_payload)))
-                    sync_at = time.monotonic() + ack_timeout_s
-                if sync_at and not local_syn_acked and packet.control == ACK and packet.acknowledgement != 0:
+                    if packet.control & ACK:
+                        if sync_at and packet.acknowledgement == syn_seq:
+                            local_syn_acked = True
+                    else:
+                        phase = 'synchronization'
+                        limits, sessions = parse_synchronization(packet.payload or b'')
+                        logging.info('peer SYN limits=%s sessions=%s', limits, sessions)
+                        controls = [s[0] for s in sessions if s[1] == 0 and s[2] in (1, 2)]
+                        if not controls:
+                            raise ValueError('peer has no compatible control session')
+                        session = controls[0]
+                        ack_timeout_s = max(0.2, min(5.0, limits[3] / 1000.0))
+                        max_retransmissions = max(3, min(10, limits[5] or 5))
+                        peer_syn = True
+                        last_rx = packet.sequence
+                        sync_payload = packet.payload
+                        syn_key = (packet.sequence, packet.payload)
+                        if syn_seq is None:
+                            syn_seq = 0
+                            sequence = 0
+                        elif syn_key != last_syn_key:
+                            syn_seq = (sequence + 1) & 255
+                            sequence = syn_seq
+                            local_syn_acked = False
+                        last_syn_key = syn_key
+                        sock.sendall(encode(Packet(SYN | ACK, syn_seq, last_rx, 0, sync_payload)))
+                        sync_at = time.monotonic() + ack_timeout_s
+                if sync_at and not local_syn_acked and packet.control == ACK and packet.acknowledgement != syn_seq:
                     if pending_ack_recoveries < 1:
                         pending_ack_recoveries += 1
-                        logging.warning('iAP2 out-of-window ACK during initial handshake (ack=%d); '
+                        logging.warning('iAP2 out-of-window ACK during initial handshake (ack=%d expected=%d); '
                                         'sending zero-seq RST and waiting for fresh SYN',
-                                        packet.acknowledgement)
+                                        packet.acknowledgement, syn_seq)
                         sock.sendall(encode(Packet(RST, 0, 0, 0, None)))
                         peer_syn = False
                         sync_at = 0
                         last_rx = None
+                        syn_seq = None
+                        last_syn_key = None
                         continue
-                if sync_at and packet.control & ACK and packet.acknowledgement == 0:
+                if sync_at and packet.control & ACK and packet.acknowledgement == syn_seq:
                     local_syn_acked = True
                 if pending is not None and packet.control & ACK and packet.acknowledgement == pending.sequence:
                     pending = None
@@ -530,7 +547,7 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
                                     outgoing.append(Frame(0xaa05, b''))
                                     if transport != 'airplay':
                                         # EA sessions require a matching accessory application.
-                                        if peer_supports_wifi_configuration_request(peer_received_messages):
+                                        if peer_supports_wifi_configuration_request(peer_received_messages, peer_sent_messages):
                                             outgoing.append(request_wifi_configuration())
                                             logging.info('pinned accessory challenge signature VERIFIED; '
                                                          'Wi-Fi configuration request queued after authentication')
@@ -544,6 +561,8 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
                                         device_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, 'org.sailplay:' + local_address)).upper()
                                         outgoing.extend([
                                             Frame(0x4e0c, encode_param(0, device_id.encode('ascii') + b'\x00')),
+                                            Frame(0x4e0a, encode_param(0, device_language().encode('ascii') + b'\x00')),
+                                            device_time_frame(),
                                             Frame(0x4e09, encode_param(0, local_name.encode('utf-8') + b'\x00')),
                                             Frame(0x4e0e, encode_param(0, local_address.encode('ascii') + b'\x00')),
                                             Frame(0x4e0d, encode_param(0, b'\x01')),
@@ -562,7 +581,7 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
                                         # authentication are needed here.
                                         logging.info('iAP2 over AirPlay: accessory authenticated')
                                         for frame in device_notifications(local_name, local_address,
-                                                                          peer_received_messages):
+                                                                          peer_received_messages, peer_sent_messages):
                                             outgoing.append(frame)
                                             logging.info('device notification queued message=0x%04x',
                                                          frame.message_id)
@@ -570,7 +589,7 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
                                         # expects the device to request the Wi-Fi
                                         # configuration on this link too (it lists 0x5702
                                         # as received and answers with 0x5703).
-                                        if peer_supports_wifi_configuration_request(peer_received_messages):
+                                        if peer_supports_wifi_configuration_request(peer_received_messages, peer_sent_messages):
                                             outgoing.append(request_wifi_configuration())
                                             logging.info('Wi-Fi configuration requested over AirPlay link')
                                 elif frame.message_id in (NAV_START, NAV_STOP):
@@ -720,13 +739,12 @@ INITIAL_UPDATES = {
 
 
 def battery_charge_level(path='/sys/class/power_supply/battery/capacity'):
-    """Battery level scaled to iAP2's 0..65535 range, or None."""
+    """Battery level as iAP2 U16 percentage (0..100), or None."""
     try:
         with open(path) as source:
-            percent = max(0, min(100, int(source.read().strip())))
+            return max(0, min(100, int(source.read().strip())))
     except (OSError, ValueError):
         return None
-    return percent * 65535 // 100
 
 
 def initial_update(request, received_message_ids):
@@ -752,11 +770,23 @@ def device_language():
     return language if language.isalpha() and 2 <= len(language) <= 3 else 'en'
 
 
-def device_notifications(local_name, local_address, received_message_ids):
+def device_time_frame():
+    """Build iAP2 0x4E0B DeviceTimeUpdate (unix seconds, tz minutes, DST)."""
+    local = time.localtime()
+    tz_minutes = int(getattr(local, 'tm_gmtoff', 0) // 60)
+    dst = 1 if local.tm_isdst > 0 else 0
+    return Frame(0x4e0b,
+                 encode_param(0, struct.pack('>Q', int(time.time()))) +
+                 encode_param(1, struct.pack('>h', tz_minutes)) +
+                 encode_param(2, bytes([dst])))
+
+
+def device_notifications(local_name, local_address, received_message_ids, sent_message_ids=None):
     """Device updates an iPhone sends once the accessory is authenticated.
 
-    Only messages the accessory lists as received are sent; an empty list
-    (no identification parameters) sends all of them.
+    Filter by the accessory's received list only when it declares a full
+    capability list; sparse or empty lists send all notifications so head
+    units like Audi MIB3 still receive 0x4e0d/0x4e0e.
     """
     frames = [Frame(0x4e09, encode_param(0, local_name.encode('utf-8') + b'\x00'))]
     if local_address:
@@ -764,9 +794,15 @@ def device_notifications(local_name, local_address, received_message_ids):
         frames[:0] = [Frame(0x4e0c, encode_param(0, device_id.encode('ascii') + b'\x00'))]
         frames.append(Frame(0x4e0e, encode_param(0, local_address.encode('ascii') + b'\x00')))
     frames.append(Frame(0x4e0a, encode_param(0, device_language().encode('ascii') + b'\x00')))
+    frames.append(device_time_frame())
     frames.append(Frame(0x4e0d, encode_param(0, b'\x01')))
-    if received_message_ids:
-        frames = [frame for frame in frames if frame.message_id in received_message_ids]
+    received = set(received_message_ids)
+    if sent_message_ids is not None:
+        full_list = len(received | set(sent_message_ids)) >= 10
+    else:
+        full_list = len(received) >= 7
+    if received and full_list:
+        frames = [frame for frame in frames if frame.message_id in received]
     return frames
 
 

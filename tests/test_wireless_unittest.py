@@ -65,9 +65,27 @@ class WirelessTests(unittest.TestCase):
     def test_phone_request_respects_peer_capabilities(self):
         self.assertTrue(peer_supports_wifi_configuration_request(set()))
         self.assertTrue(peer_supports_wifi_configuration_request({0x4e0d, 0x5702}))
-        self.assertFalse(peer_supports_wifi_configuration_request({0x4e09, 0x4e0c, 0x4e0d,
-                                                                   0x4e0e, 0x4e04,
-                                                                   0xea00, 0xea01}))
+        # Sparse Audi MIB3 MMI 3315 list (2 sent / 5 received) omits 0x5702 yet needs it.
+        audi_sent = {0x4301, 0xea02}
+        audi_recv = {0x4e0c, 0x4e09, 0x4300, 0xea00, 0xea01}
+        self.assertTrue(peer_supports_wifi_configuration_request(audi_recv, audi_sent))
+        self.assertTrue(peer_supports_wifi_configuration_request(audi_recv))
+        # Full list (>= 10 total, or >= 7 received) without 0x57xx skips 0x5702.
+        self.assertFalse(peer_supports_wifi_configuration_request(
+            {0x4e09, 0x4e0c, 0x4e0d, 0x4e0e, 0x4e04, 0xea00, 0xea01}))
+        self.assertFalse(peer_supports_wifi_configuration_request(
+            {0x4e09, 0x4e0c, 0x4e0d, 0x4e0e, 0x4e04, 0xea00, 0xea01},
+            {0x4301, 0xae00, 0x5000}))
+
+    def test_multi_nul_padded_ip_and_wifi_strings(self):
+        import struct
+        group = (encode_param(0, b'Audi_MMI\0\0\0') + encode_param(1, b'secret123\0\0') +
+                 encode_param(3, b'10.174.189.1\0\0\0\0\0') +
+                 encode_param(3, b'fe80::1\0' + b'\0' * 15))
+        session = parse_start_session(Frame(0x4301, encode_param(1, group) + encode_param(2, struct.pack('>I', 7000))))
+        self.assertEqual(session.wifi.ssid, 'Audi_MMI')
+        self.assertEqual(session.wifi.passphrase, 'secret123')
+        self.assertEqual(session.addresses, ['10.174.189.1', 'fe80::1'])
 
     def test_credentials_and_unknown_security(self):
         body = (encode_param(1, b'CarAP\0') + encode_param(2, b'secret123\0') +
