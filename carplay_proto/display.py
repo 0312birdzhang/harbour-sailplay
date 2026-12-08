@@ -301,6 +301,22 @@ class DisplayPipeline:
                 continue
         raise RuntimeError('owned capture process not found for keyframe request')
 
+    def drain(self,max_bytes=8*1024*1024,max_seconds=0.25):
+        """Discard stale buffered H.264 bytes from the capture FIFO without blocking."""
+        if self.fd is None:
+            return 0
+        drained=0
+        deadline=time.monotonic()+max_seconds
+        while drained<max_bytes and time.monotonic()<deadline:
+            ready,_,_=select.select([self.fd],[],[],0)
+            if not ready:
+                break
+            data=os.read(self.fd,65536)
+            if not data:
+                break
+            drained+=len(data)
+        return drained
+
     def frames(self,seconds):
         parser=AnnexBFrames()
         deadline=time.monotonic()+seconds if seconds else float('inf')

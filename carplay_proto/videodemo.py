@@ -607,6 +607,12 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             from .mobiledata import MobileDataKeeper
             mobile_data = MobileDataKeeper()
             mobile_data.start()
+        if audio:
+            phase = 'audio-prepare'
+            before = time.monotonic()
+            checkpoint(phase + '-start')
+            audio.prepare()
+            checkpoint(phase + '-ready', before)
         phase = 'screen-setup'
         before = time.monotonic()
         checkpoint(phase + '-start')
@@ -628,11 +634,6 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             socket_endpoint(video,'getsockname'),socket_endpoint(video,'getpeername')),flush=True)
         checkpoint(phase + '-ready', before)
         if audio:
-            phase = 'audio-prepare'
-            before = time.monotonic()
-            checkpoint(phase + '-start')
-            audio.prepare()
-            checkpoint(phase + '-ready', before)
             # Phone is the resource arbiter: it asserts ownership using modesChanged.
             # changeModes requests travel from the head unit to the phone.
             request={'type':'modesChanged','params':modes}
@@ -673,8 +674,21 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             feedback=ScreenFeedback(client,commands,modes,resume,screen,resource_changed,audio,duck,mode_lock,mode_revision,
                                     reopen_audio=marelli_carline(info))
         if live:
-            import itertools
-            source = itertools.chain([first_live_frame],source)
+            drained = pipeline.drain()
+            refreshed = False
+            if drained:
+                try:
+                    pipeline.request_keyframe()
+                    refreshed = True
+                except Exception as error:
+                    print('Keyframe request after FIFO drain failed: {}: {}'.format(
+                        type(error).__name__, error), flush=True)
+            if refreshed:
+                print('Drained {} stale capture bytes; waiting for fresh IDR'.format(drained), flush=True)
+                source = pipeline.frames(seconds)
+            else:
+                import itertools
+                source = itertools.chain([first_live_frame],source)
         else:
             source = ((config,nals) for nals in frames[:seconds*30])
         start = time.monotonic()

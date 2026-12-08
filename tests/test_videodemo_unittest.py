@@ -125,3 +125,67 @@ class VideoDemoTests(unittest.TestCase):
     def test_describe_params_shortens_binary_payloads(self):
         summary = describe_params({'data': bytes(range(70)), 'n': [b'\x01', 2]}, limit=4)
         self.assertEqual(summary, {'data': 'bytes[70]:00010203...', 'n': ['bytes[1]:01', 2]})
+
+    def test_live_audio_prepare_runs_before_screen_setup_and_drains_stale_fifo(self):
+        import plistlib
+        from carplay_proto.videodemo import run_demo
+        order = []
+        client = Mock()
+        client.sock.sock.getpeername.return_value = ('192.168.1.2', 7000)
+
+        def request(method, path, body=b'', headers=None):
+            if method == 'SETUP':
+                payload = plistlib.loads(body)
+                stype = payload['streams'][0]['type']
+                order.append('SETUP-{}'.format(stype))
+                if stype == 110:
+                    reply = {'streams': [{'type': 110, 'dataPort': 5000}]}
+                else:
+                    reply = {'streams': [{'type': stype, 'dataPort': 5001, 'controlPort': 5002}]}
+                return 200, {}, plistlib.dumps(reply, fmt=plistlib.FMT_BINARY)
+            order.append(method)
+            if method == 'POST' and path == '/command':
+                return 200, {}, plistlib.dumps({'status': 0}, fmt=plistlib.FMT_BINARY)
+            return 200, {}, b''
+
+        client.request.side_effect = request
+        info = {'displays': [{'widthPixels': 2264, 'heightPixels': 976, 'uuid': 'display'}]}
+        with patch('carplay_proto.displaysettings.publish_display'), \
+             patch('carplay_proto.displaysettings.load_settings', return_value=(2264, 976, 30)), \
+             patch('carplay_proto.videodemo.DemoEvents') as events_cls, \
+             patch('carplay_proto.videodemo.UiCommands'), \
+             patch('carplay_proto.videodemo.ScreenFeedback') as feedback_cls, \
+             patch('carplay_proto.videodemo.connect') as connect_fn, \
+             patch('carplay_proto.screenstream.ScreenStream') as screen_cls, \
+             patch('carplay_proto.mediakeys.MediaKeys'), \
+             patch('carplay_proto.touch.TouchInput'), \
+             patch('carplay_proto.vehicletheme.VehicleTheme'), \
+             patch('carplay_proto.projectionpower.ProjectionPower'), \
+             patch('carplay_proto.display.DisplayPipeline') as pipeline_cls, \
+             patch('carplay_proto.audio.AudioSender') as audio_cls, \
+             patch('carplay_proto.mobiledata.MobileDataKeeper'), \
+             patch('carplay_proto.callaudio.CallAudioRouter'):
+            events_cls.return_value.stop.is_set.return_value = False
+            feedback_cls.return_value.stop.is_set.return_value = False
+            audio = audio_cls.return_value
+            audio.stop.is_set.return_value = False
+            audio.description.return_value = {'type': 102}
+            audio.prepare.side_effect = lambda: order.append('audio-prepare')
+            connect_fn.return_value.sock = Mock()
+            pipeline = pipeline_cls.return_value
+            pipeline.frames.side_effect = [
+                iter([(b'cfg0', [b'\x65\x80stale'])]),
+                iter([(b'cfg1', [b'\x65\x80fresh'])]),
+            ]
+            pipeline.drain.side_effect = lambda: (order.append('drain'), 40960)[1]
+            pipeline.request_keyframe.side_effect = lambda: order.append('keyframe')
+            screen_cls.return_value.send.return_value = True
+
+            run_demo(client, 'receiver', None, bytes(32), {'eventPort': 1}, info, live=True)
+
+        self.assertLess(order.index('audio-prepare'), order.index('SETUP-110'))
+        self.assertIn('drain', order)
+        self.assertIn('keyframe', order)
+        self.assertEqual(pipeline.frames.call_count, 2)
+        sent_nals = [call.args[1] for call in screen_cls.return_value.send.call_args_list]
+        self.assertEqual(sent_nals, [[b'\x65\x80fresh']])
