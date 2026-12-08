@@ -408,26 +408,25 @@ Rectangle {
             readonly property bool hasSpeed: speedMps >= 0
             readonly property bool hasLimit: speedLimitMps > 0
             readonly property bool exceeded: hasSpeed && hasLimit && speedMps > speedLimitMps
-            visible: mapMode && !compact && !panelOpen && showGuidance && (hasSpeed || hasLimit)
-            height: Math.max(64, routePreview.visible ? routePreview.height : 64)
-            width: speedRow.width + 28
+            visible: mapMode && !compact && !panelOpen && showGuidance
+            height: 54
+            width: speedRow.width + 24
             radius: 14
             color: palette.card
-            opacity: 0.93
+            opacity: 0.90
             MouseArea { anchors.fill: parent }
             Row {
                 id: speedRow
                 anchors.centerIn: parent
-                spacing: 12
+                spacing: 10
                 Row {
-                    visible: speedBadge.hasSpeed
                     spacing: 4
                     anchors.verticalCenter: parent.verticalCenter
                     Text {
                         objectName: "navigationSpeedValue"
-                        text: speedBadge.hasSpeed ? String(Guidance.speedKmh(speedBadge.speedMps)) : ""
+                        text: speedBadge.hasSpeed ? String(Guidance.speedKmh(speedBadge.speedMps)) : "--"
                         color: speedBadge.exceeded ? "#e53935" : palette.text
-                        font.pixelSize: 28
+                        font.pixelSize: 26
                         font.bold: true
                         anchors.baseline: speedUnit.baseline
                     }
@@ -435,24 +434,64 @@ Rectangle {
                         id: speedUnit
                         text: "km/h"
                         color: palette.secondary
-                        font.pixelSize: 18
+                        font.pixelSize: 16
                     }
                 }
                 Rectangle {
                     objectName: "navigationSpeedLimit"
                     visible: speedBadge.hasLimit
-                    width: 44; height: 44; radius: 22
+                    width: 38; height: 38; radius: 19
                     anchors.verticalCenter: parent.verticalCenter
                     color: "white"
                     border.color: "#d32f2f"
-                    border.width: 4
+                    border.width: 3
                     Text {
                         anchors.centerIn: parent
                         text: speedBadge.hasLimit ? String(Guidance.speedKmh(speedBadge.speedLimitMps)) : ""
                         color: "#111111"
-                        font.pixelSize: 18
+                        font.pixelSize: 16
                         font.bold: true
                     }
+                }
+            }
+        }
+
+        Rectangle {
+            id: compactNavHud
+            objectName: "navigationCompactHud"
+            readonly property real speedMps: displayGuidance.speedMps !== undefined ? displayGuidance.speedMps : -1
+            readonly property real speedLimitMps: displayGuidance.speedLimitMps !== undefined ? displayGuidance.speedLimitMps : -1
+            readonly property bool hasSpeed: speedMps >= 0
+            readonly property bool exceeded: hasSpeed && speedLimitMps > 0 && speedMps > speedLimitMps
+            visible: mapMode && compact && !panelOpen && showGuidance
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: 12
+            height: 40
+            width: Math.min(parent.width - 24, compactHudRow.implicitWidth + 24)
+            radius: 12
+            color: palette.card
+            opacity: 0.90
+            Row {
+                id: compactHudRow
+                anchors.centerIn: parent
+                spacing: 8
+                Text {
+                    text: (compactNavHud.hasSpeed ? String(Guidance.speedKmh(compactNavHud.speedMps)) : "--") + " km/h"
+                    color: compactNavHud.exceeded ? "#e53935" : palette.text
+                    font.pixelSize: 20
+                    font.bold: true
+                }
+                Text {
+                    text: "·"
+                    color: palette.secondary
+                    font.pixelSize: 20
+                }
+                Text {
+                    text: qsTranslate("Sailplay", "%1 min").arg(Math.ceil((displayGuidance.remainingSeconds || 0) / 60))
+                          + " · " + card.distance(displayGuidance.remainingDistanceMeters || 0)
+                    color: palette.text
+                    font.pixelSize: 20
                 }
             }
         }
