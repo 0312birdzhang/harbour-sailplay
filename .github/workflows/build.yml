@@ -48,7 +48,7 @@ jobs:
                 gcc gcc-c++ make pkgconfig rpm-build python3-base file qt5-qttools \
                 "pkgconfig(Qt5Compositor)" "pkgconfig(Qt5Quick)" \
                 "pkgconfig(Qt5Widgets)" "pkgconfig(Qt5DBus)" \
-                "pkgconfig(Qt5Network)" "pkgconfig(sailfishapp)" \
+                "pkgconfig(Qt5Network)" "pkgconfig(Qt5Sql)" "pkgconfig(sailfishapp)" \
                 "pkgconfig(wayland-client)" "pkgconfig(wayland-server)" \
                 "pkgconfig(glesv2)"
               sb2 -t "$target" bash "$PWD/rpm/build-arm.sh"
