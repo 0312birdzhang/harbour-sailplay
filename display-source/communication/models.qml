@@ -59,6 +59,17 @@ QtObject {
     }
     property QtObject groups: CommContactGroupModel { manager: models.groupManager }
     property QtObject callManager: VoiceCallManager { }
+    property QtObject dtmfStopTimer: Timer {
+        interval: 220
+        onTriggered: callManager.stopDtmfTone()
+    }
+    function sendDtmf(tone) {
+        if (callManager.voiceCalls.count <= 0) return false
+        callManager.stopDtmfTone()
+        callManager.startDtmfTone(tone)
+        dtmfStopTimer.restart()
+        return true
+    }
     property Component conversationComponent: Component {
         CommConversationModel {
             useBackgroundThread: true

@@ -597,10 +597,13 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
                 print('Keeping accessory Bluetooth enabled for {}'.format(
                     info.get('model')),flush=True)
             from .bluezadapter import previous_head_unit
-            from .callaudio import CallAudioRouter
-            call_audio = CallAudioRouter(bluetooth_device or previous_head_unit(),
-                                         keep_connected=marelli_carline(info))
-            call_audio.start()
+            from .telephony import TelephonyCallRouter, telephony_format
+            use_airplay_telephony = not marelli_carline(info) and telephony_format(info) is not None
+            if not use_airplay_telephony:
+                from .callaudio import CallAudioRouter
+                call_audio = CallAudioRouter(bluetooth_device or previous_head_unit(),
+                                             keep_connected=marelli_carline(info))
+                call_audio.start()
             from .mobiledata import MobileDataKeeper
             mobile_data = MobileDataKeeper()
             mobile_data.start()
@@ -653,6 +656,12 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             if audio_status!=200:raise RuntimeError('audio SETUP rejected')
             audio_stream=next(s for s in plistlib.loads(audio_body)['streams'] if s['type']==audio.description()['type'])
             audio.start(audio_stream,client.sock.sock.getpeername())
+        if live and call_audio is None:
+            from .telephony import TelephonyCallRouter, telephony_format
+            if not marelli_carline(info) and telephony_format(info) is not None:
+                call_audio = TelephonyCallRouter(client, shared, info, modes, mode_lock, mode_revision,
+                                                 media_audio=audio)
+                call_audio.start()
         packet_profile = screen_packet_profile(info)
         print('Screen packet profile={}'.format(packet_profile),flush=True)
         encoder = ScreenEncoder(shared,stream_id,packet_profile)

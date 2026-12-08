@@ -97,6 +97,7 @@ CommunicationBackend::CommunicationBackend(const QString &kind, QObject *models,
     const QStringList actions = kind == QStringLiteral("phone")
         ? QStringList() << QStringLiteral("phone.dial") << QStringLiteral("phone.answer")
                         << QStringLiteral("phone.hangup") << QStringLiteral("phone.mute")
+                        << QStringLiteral("phone.dtmf")
         : QStringList() << QStringLiteral("messages.send");
     for (const QString &action : actions) {
         m_provider->setActionHandler(action, [this, action](qulonglong invocation, const QVariantMap &parameters) {
@@ -480,6 +481,16 @@ void CommunicationBackend::mutate(qulonglong invocation, const QString &action, 
         }
         systemCall(invocation, QStringLiteral("org.nemomobile.voicecall"), QStringLiteral("/"),
             QStringLiteral("org.nemomobile.voicecall.VoiceCallManager"), QStringLiteral("setMuteMicrophone"), {parameters.value(QStringLiteral("muted"))});
+    } else if (action == QStringLiteral("phone.dtmf")) {
+        const QString tone = parameters.value(QStringLiteral("tone")).toString();
+        static const QString kAllowed = QStringLiteral("0123456789*#ABCDabcd");
+        if (!fields(parameters, {QStringLiteral("tone")}) || tone.size() != 1 || !kAllowed.contains(tone)) {
+            m_provider->fail(invocation, QStringLiteral("InvalidArgument"), text("Invalid call control")); return;
+        }
+        if (!callModels("sendDtmf", {tone.toUpper()}).toBool()) {
+            m_provider->fail(invocation, QStringLiteral("NotFound"), text("The call is no longer available")); return;
+        }
+        m_provider->complete(invocation, {{QStringLiteral("submitted"), true}});
     } else if (action == QStringLiteral("messages.send")) {
         QString account = callModels("smsAccount").toString();
         if (parameters.contains(QStringLiteral("account")) && !parameters.value(QStringLiteral("account")).toString().isEmpty()) {
