@@ -704,6 +704,10 @@ Start music on your phone</source>
     <message><source>Logs are saved in %1</source><translation>Журналы сохраняются в %1</translation></message>
     <message><source>Disabling diagnostic logs</source><translation>Отключение журналов диагностики</translation></message>
     <message><source>Settings</source><translation>Настройки</translation></message>
+    <message><source>Missed</source><translation>Пропущенный</translation></message>
+    <message><source>Incoming</source><translation>Входящий</translation></message>
+    <message><source>Outgoing</source><translation>Исходящий</translation></message>
+    <message><source>Duration %1</source><translation>Длительность %1</translation></message>
   </context>
   <context>
     <name>CarUiController</name>

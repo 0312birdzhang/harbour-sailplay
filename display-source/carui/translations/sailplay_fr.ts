@@ -704,6 +704,10 @@ Lancez la musique sur votre téléphone</translation>
     <message><source>Logs are saved in %1</source><translation>Les journaux sont enregistrés dans %1</translation></message>
     <message><source>Disabling diagnostic logs</source><translation>Désactivation des journaux de diagnostic</translation></message>
     <message><source>Settings</source><translation>Paramètres</translation></message>
+    <message><source>Missed</source><translation>Manqué</translation></message>
+    <message><source>Incoming</source><translation>Entrant</translation></message>
+    <message><source>Outgoing</source><translation>Sortant</translation></message>
+    <message><source>Duration %1</source><translation>Durée %1</translation></message>
   </context>
   <context>
     <name>CarUiController</name>
