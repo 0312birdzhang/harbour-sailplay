@@ -708,6 +708,10 @@ Start music on your phone</source>
     <message><source>Logs are saved in %1</source><translation>日志保存在 %1</translation></message>
     <message><source>Disabling diagnostic logs</source><translation>正在关闭诊断日志</translation></message>
     <message><source>Settings</source><translation>设置</translation></message>
+    <message><source>Missed</source><translation>未接</translation></message>
+    <message><source>Incoming</source><translation>呼入</translation></message>
+    <message><source>Outgoing</source><translation>呼出</translation></message>
+    <message><source>Duration %1</source><translation>时长 %1</translation></message>
   </context>
   <context>
     <name>CarUiController</name>

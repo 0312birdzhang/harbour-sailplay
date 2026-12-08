@@ -9,6 +9,9 @@
 #include <QDBusVariant>
 #include <QJSValue>
 #include <QRegExp>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QStandardPaths>
 #include <QVector>
 #include <algorithm>
 
@@ -41,6 +44,33 @@ QVariantMap folder(const QString &id, const QString &title, const QString &subti
 QVariantMap actionItem(const QString &id, const QString &title, const QString &action, const QVariantMap &parameters)
 {
     return SailplayContent::item(id, bounded(title), QStringLiteral("action"), action, parameters);
+}
+
+QVariantMap infoItem(const QString &id, const QString &title, const QString &subtitle)
+{
+    QVariantMap item = SailplayContent::item(id, bounded(title), QStringLiteral("folder"));
+    item[QStringLiteral("subtitle")] = bounded(subtitle);
+    item[QStringLiteral("enabled")] = false;
+    return item;
+}
+
+QString formatDuration(qint64 seconds)
+{
+    if (seconds <= 0) return QStringLiteral("00:00");
+    const qint64 hours = seconds / 3600;
+    const qint64 minutes = (seconds % 3600) / 60;
+    const qint64 secs = seconds % 60;
+    if (hours > 0)
+        return QStringLiteral("%1:%2:%3").arg(hours).arg(minutes, 2, 10, QLatin1Char('0')).arg(secs, 2, 10, QLatin1Char('0'));
+    return QStringLiteral("%1:%2").arg(minutes, 2, 10, QLatin1Char('0')).arg(secs, 2, 10, QLatin1Char('0'));
+}
+
+QString callDirectionLabel(int direction, bool missed)
+{
+    if (missed) return text("Missed");
+    if (direction == 1) return text("Incoming");
+    if (direction == 2) return text("Outgoing");
+    return text("Call");
 }
 
 QVariantMap paged(const QString &id, const QString &title, const QVariantList &rows,
@@ -97,6 +127,7 @@ CommunicationBackend::CommunicationBackend(const QString &kind, QObject *models,
     const QStringList actions = kind == QStringLiteral("phone")
         ? QStringList() << QStringLiteral("phone.dial") << QStringLiteral("phone.answer")
                         << QStringLiteral("phone.hangup") << QStringLiteral("phone.mute")
+                        << QStringLiteral("phone.dtmf")
         : QStringList() << QStringLiteral("messages.send");
     for (const QString &action : actions) {
         m_provider->setActionHandler(action, [this, action](qulonglong invocation, const QVariantMap &parameters) {
@@ -312,20 +343,102 @@ void CommunicationBackend::browse(qulonglong invocation, const QVariantMap &para
             auto *model = qobject_cast<QAbstractItemModel *>(m_models->property("history").value<QObject *>());
             for (int row = 0; model && row < model->rowCount(); ++row) {
                 const QString remote = role(model, row, "remoteUid").toString();
-                if (!remote.contains(query)) continue;
+                const QString contact = lookupContact(remote);
+                const QString display = contact.isEmpty() ? remote : contact;
+                if (!remote.contains(query, Qt::CaseInsensitive) && !display.contains(query, Qt::CaseInsensitive)) continue;
+                const QDateTime startTime = role(model, row, "startTime").toDateTime();
+                const QDateTime endTime = role(model, row, "endTime").toDateTime();
+                const bool missed = role(model, row, "isMissedCall").toBool();
+                const int direction = role(model, row, "direction").toInt();
+                const qint64 dur = (startTime.isValid() && endTime.isValid()) ? qMax<qint64>(0, startTime.secsTo(endTime)) : 0;
+                QStringList meta;
+                meta << callDirectionLabel(direction, missed);
+                if (startTime.isValid()) meta << startTime.toString(QStringLiteral("yyyy-MM-dd hh:mm"));
+                if (!missed && dur > 0) meta << text("Duration %1").arg(formatDuration(dur));
                 const QString identity = QStringLiteral("history:%1").arg(role(model, row, "eventId").toInt());
-                rows.append(folder(identity, remote, role(model, row, "startTime").toDateTime().toString(Qt::DefaultLocaleShortDate)));
+                rows.append(folder(identity, display, meta.join(QStringLiteral(" · "))));
             }
         } else if (id.startsWith(QStringLiteral("contact:")) || id.startsWith(QStringLiteral("history:"))) {
             QStringList numbers;
+            QVariantList activityRows;
             title = text("Call");
             if (id.startsWith(QStringLiteral("history:"))) {
                 auto *model = qobject_cast<QAbstractItemModel *>(m_models->property("history").value<QObject *>());
                 bool valid = false;
                 const int eventId = id.mid(8).toInt(&valid);
+                QString targetRemote;
                 for (int row = 0; valid && model && row < model->rowCount(); ++row) {
                     if (role(model, row, "eventId").toInt() == eventId) {
-                        numbers << role(model, row, "remoteUid").toString(); break;
+                        targetRemote = role(model, row, "remoteUid").toString();
+                        break;
+                    }
+                }
+                if (!targetRemote.isEmpty()) {
+                    numbers << targetRemote;
+                    const QString contact = lookupContact(targetRemote);
+                    title = contact.isEmpty() ? targetRemote : contact;
+                    const QString dbPath = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+                        + QStringLiteral("/commhistory/commhistory.db");
+                    const QString connName = QStringLiteral("sailplay_commhistory_ro");
+                    {
+                        QSqlDatabase db = QSqlDatabase::contains(connName)
+                            ? QSqlDatabase::database(connName)
+                            : QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
+                        db.setDatabaseName(dbPath);
+                        db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
+                        if (db.open()) {
+                            QSqlQuery q(db);
+                            q.prepare(QStringLiteral(
+                                "SELECT id, direction, startTime, endTime, isMissedCall, localUid "
+                                "FROM Events WHERE type = 3 AND remoteUid = ? "
+                                "ORDER BY startTime DESC LIMIT 100"));
+                            q.addBindValue(targetRemote);
+                            if (q.exec()) {
+                                while (q.next()) {
+                                    const int idVal = q.value(0).toInt();
+                                    const int direction = q.value(1).toInt();
+                                    const qint64 startEpoch = q.value(2).toLongLong();
+                                    const qint64 endEpoch = q.value(3).toLongLong();
+                                    const bool missed = q.value(4).toInt() != 0;
+                                    const QString localUid = q.value(5).toString();
+                                    const QDateTime startTime = startEpoch > 0 ? QDateTime::fromTime_t(uint(startEpoch)) : QDateTime();
+                                    const qint64 dur = (startEpoch > 0 && endEpoch > startEpoch) ? (endEpoch - startEpoch) : 0;
+                                    const QString sim = callModels("simInfo", {localUid, QString()}).toString();
+                                    QStringList head;
+                                    head << callDirectionLabel(direction, missed);
+                                    if (startTime.isValid()) head << startTime.toString(QStringLiteral("yyyy-MM-dd hh:mm:ss"));
+                                    QStringList detail;
+                                    detail << (missed ? text("Missed") : text("Duration %1").arg(formatDuration(dur)));
+                                    if (!sim.isEmpty()) detail << sim;
+                                    activityRows.append(infoItem(
+                                        QStringLiteral("activity:%1").arg(idVal),
+                                        head.join(QStringLiteral(" · ")),
+                                        detail.join(QStringLiteral(" · "))));
+                                }
+                            }
+                            db.close();
+                        }
+                    }
+                    if (activityRows.isEmpty()) {
+                        for (int row = 0; model && row < model->rowCount(); ++row) {
+                            if (role(model, row, "remoteUid").toString() != targetRemote) continue;
+                            const QDateTime startTime = role(model, row, "startTime").toDateTime();
+                            const QDateTime endTime = role(model, row, "endTime").toDateTime();
+                            const bool missed = role(model, row, "isMissedCall").toBool();
+                            const int direction = role(model, row, "direction").toInt();
+                            const qint64 dur = (startTime.isValid() && endTime.isValid()) ? qMax<qint64>(0, startTime.secsTo(endTime)) : 0;
+                            const QString sim = callModels("simInfo", {role(model, row, "localUid"), role(model, row, "subscriberIdentity")}).toString();
+                            QStringList head;
+                            head << callDirectionLabel(direction, missed);
+                            if (startTime.isValid()) head << startTime.toString(QStringLiteral("yyyy-MM-dd hh:mm:ss"));
+                            QStringList detail;
+                            detail << (missed ? text("Missed") : text("Duration %1").arg(formatDuration(dur)));
+                            if (!sim.isEmpty()) detail << sim;
+                            activityRows.append(infoItem(
+                                QStringLiteral("activity:%1").arg(role(model, row, "eventId").toInt()),
+                                head.join(QStringLiteral(" · ")),
+                                detail.join(QStringLiteral(" · "))));
+                        }
                     }
                 }
             } else {
@@ -343,6 +456,8 @@ void CommunicationBackend::browse(qulonglong invocation, const QVariantMap &para
             }
             for (int i = 0; i < numbers.size(); ++i)
                 rows.append(actionItem(QString::number(i), numbers[i], QStringLiteral("phone.dial"), {{QStringLiteral("number"), numbers[i]}}));
+            for (const QVariant &entry : activityRows)
+                rows.append(entry);
         } else {
             m_provider->fail(invocation, QStringLiteral("NotFound"), text("Selection is no longer available")); return;
         }
@@ -480,6 +595,16 @@ void CommunicationBackend::mutate(qulonglong invocation, const QString &action, 
         }
         systemCall(invocation, QStringLiteral("org.nemomobile.voicecall"), QStringLiteral("/"),
             QStringLiteral("org.nemomobile.voicecall.VoiceCallManager"), QStringLiteral("setMuteMicrophone"), {parameters.value(QStringLiteral("muted"))});
+    } else if (action == QStringLiteral("phone.dtmf")) {
+        const QString tone = parameters.value(QStringLiteral("tone")).toString();
+        static const QString kAllowed = QStringLiteral("0123456789*#ABCDabcd");
+        if (!fields(parameters, {QStringLiteral("tone")}) || tone.size() != 1 || !kAllowed.contains(tone)) {
+            m_provider->fail(invocation, QStringLiteral("InvalidArgument"), text("Invalid call control")); return;
+        }
+        if (!callModels("sendDtmf", {tone.toUpper()}).toBool()) {
+            m_provider->fail(invocation, QStringLiteral("NotFound"), text("The call is no longer available")); return;
+        }
+        m_provider->complete(invocation, {{QStringLiteral("submitted"), true}});
     } else if (action == QStringLiteral("messages.send")) {
         QString account = callModels("smsAccount").toString();
         if (parameters.contains(QStringLiteral("account")) && !parameters.value(QStringLiteral("account")).toString().isEmpty()) {

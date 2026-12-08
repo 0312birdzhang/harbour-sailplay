@@ -704,6 +704,10 @@ Musik auf dem Telefon starten</translation>
     <message><source>Logs are saved in %1</source><translation>Protokolle werden in %1 gespeichert</translation></message>
     <message><source>Disabling diagnostic logs</source><translation>Diagnoseprotokolle werden deaktiviert</translation></message>
     <message><source>Settings</source><translation>Einstellungen</translation></message>
+    <message><source>Missed</source><translation>Verpasst</translation></message>
+    <message><source>Incoming</source><translation>Eingehend</translation></message>
+    <message><source>Outgoing</source><translation>Ausgehend</translation></message>
+    <message><source>Duration %1</source><translation>Dauer %1</translation></message>
   </context>
   <context>
     <name>CarUiController</name>

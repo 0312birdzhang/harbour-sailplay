@@ -55,6 +55,11 @@ make -j"$(nproc)"
 cp sailplay-communication "$PAYLOAD/sailplay-communication"
 gcc -O2 -Wall -Wextra launcher.c -o "$PAYLOAD/sailplay-communication-launcher"
 
+# --- sailplay-hal-call-audio (HAL voice call downlink/uplink bridge) --------
+cd "$REPO/hal-call-audio"
+gcc -O2 -Wall -Wextra -pthread sailplay-hal-call-audio.c -ldl -o "$PAYLOAD/sailplay-hal-call-audio"
+echo "sailplay-hal-call-audio built"
+
 # --- carlife-capture (shm capture + x264 Annex-B encode) --------------------
 # The wayland-scanner protocol .c must stay C: compiled by g++ its interface
 # symbols get C++-mangled and recorder.cpp (which includes the extern "C"

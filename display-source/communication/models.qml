@@ -59,6 +59,17 @@ QtObject {
     }
     property QtObject groups: CommContactGroupModel { manager: models.groupManager }
     property QtObject callManager: VoiceCallManager { }
+    property QtObject dtmfStopTimer: Timer {
+        interval: 220
+        onTriggered: callManager.stopDtmfTone()
+    }
+    function sendDtmf(tone) {
+        if (callManager.voiceCalls.count <= 0) return false
+        callManager.stopDtmfTone()
+        callManager.startDtmfTone(tone)
+        dtmfStopTimer.restart()
+        return true
+    }
     property Component conversationComponent: Component {
         CommConversationModel {
             useBackgroundThread: true
@@ -91,6 +102,34 @@ QtObject {
         return false
     }
     function smsAccount() { return MessageUtils.telepathyAccounts.ringAccountPath }
+    function simInfo(localUid, subscriberIdentity) {
+        var idx = -1
+        var mgr = MessageUtils.simManager
+        if (mgr) {
+            if (subscriberIdentity && mgr.indexOfModemFromImsi) {
+                idx = mgr.indexOfModemFromImsi(subscriberIdentity)
+            }
+            if (idx < 0 && localUid) {
+                var m = String(localUid).match(/ril_(\d+)/)
+                if (m) idx = parseInt(m[1], 10)
+            }
+            var label = idx >= 0 ? ("SIM " + (idx + 1)) : ""
+            var op = ""
+            if (idx >= 0 && mgr.modemSimModel && idx < mgr.modemSimModel.count) {
+                var entry = mgr.modemSimModel.get(idx)
+                if (entry && entry.operatorDescription) op = String(entry.operatorDescription)
+            }
+            if (!op && idx >= 0 && mgr.simNames && idx < mgr.simNames.length)
+                op = String(mgr.simNames[idx] || "")
+            if (label && op && op !== label) return label + " · " + op
+            return op || label
+        }
+        if (localUid) {
+            var m2 = String(localUid).match(/ril_(\d+)/)
+            if (m2) return "SIM " + (parseInt(m2[1], 10) + 1)
+        }
+        return ""
+    }
     function sendError(account) {
         if (!MessageUtils.messagingPermitted) return "Forbidden"
         if (MessageUtils.isSMS(account)) {

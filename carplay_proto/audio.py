@@ -143,6 +143,19 @@ class AudioSender:
         if self.process is None:self.prepare()
         self.thread=threading.Thread(target=self.run_aac if self.aac else self.run,daemon=True);self.thread.start()
         print('Audio RTP sender started: {} 48000Hz stereo encrypted spf={}'.format('AAC-LC' if self.aac else 'PCM',1024 if self.aac else 352),flush=True)
+    def suspend(self,client):
+        """Temporarily tear down the media audio stream so telephony can own main audio."""
+        import plistlib
+        kind=102 if self.aac else 100
+        headers={'Content-Type':'application/x-apple-binary-plist'}
+        with self.send_lock:
+            if self.torn_down:return True
+            status,_,_=client.request('TEARDOWN','/',plistlib.dumps(
+                {'streams':[{'type':kind,'streamConnectionID':self.stream_id}]},fmt=plistlib.FMT_BINARY),headers)
+            print('Audio suspend TEARDOWN status={}'.format(status),flush=True)
+            self.torn_down=status==200
+            return self.torn_down
+
     def reopen(self,client,peer):
         """Replace the receiver's audio stream, keeping the capture running.
 

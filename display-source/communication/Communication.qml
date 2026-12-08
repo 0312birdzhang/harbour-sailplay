@@ -226,7 +226,12 @@ Window {
                                 property bool held: false
                                 anchors.fill: parent
                                 onPressed: held = false
-                                onClicked: if (!held) recipient.insert(recipient.cursorPosition, modelData)
+                                onClicked: {
+                                    if (held) return
+                                    recipient.insert(recipient.cursorPosition, modelData)
+                                    if (phoneApp && window.calls.length > 0 && renderer.ready)
+                                        window.submit("phone.dtmf", {tone: modelData})
+                                }
                                 onPressAndHold: {
                                     if (modelData === "0") {
                                         held = true

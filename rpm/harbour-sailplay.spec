@@ -1,6 +1,6 @@
 Name: harbour-sailplay
 Version: 0.1.1
-Release: 190
+Release: 191
 Summary: SailfishOS wireless CarPlay and Android Auto phone with virtual display
 License: GPL-3.0-or-later
 Source0: %{name}-%{version}.tar.bz2
@@ -63,6 +63,7 @@ install -m 2755 rpm/payload/carlife-capture %{buildroot}/opt/sailplay/carlife-ca
 install -m 0755 rpm/payload/carui %{buildroot}/opt/sailplay/carui/carui
 mkdir -p %{buildroot}/opt/sailplay/communication
 install -D -m 0755 rpm/payload/sailplay-communication %{buildroot}/usr/bin/sailplay-communication
+install -D -m 0755 rpm/payload/sailplay-hal-call-audio %{buildroot}/usr/bin/sailplay-hal-call-audio
 ln %{buildroot}/usr/bin/sailplay-communication %{buildroot}/usr/bin/sailplay-phone-backend
 ln %{buildroot}/usr/bin/sailplay-communication %{buildroot}/usr/bin/sailplay-messages-backend
 install -m 2755 rpm/payload/sailplay-communication-launcher %{buildroot}/usr/bin/
@@ -148,6 +149,7 @@ systemctl daemon-reload || :
 /opt/sailplay/communication
 /usr/share/jolla-mediaplayer/SailplayQueueBridge.qml
 /usr/bin/sailplay-communication
+/usr/bin/sailplay-hal-call-audio
 /usr/bin/sailplay-phone-backend
 /usr/bin/sailplay-messages-backend
 %attr(2755,root,privileged) /usr/bin/sailplay-communication-launcher

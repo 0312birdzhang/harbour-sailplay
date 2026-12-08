@@ -84,3 +84,14 @@ class DisplayFramesTests(unittest.TestCase):
         pipeline.ui.poll.return_value=1
         with self.assertRaisesRegex(RuntimeError,'carui exited'):
             pipeline.check_health()
+
+    def test_drain_discards_buffered_bytes_without_blocking(self):
+        import os
+        r_fd, w_fd = os.pipe()
+        self.addCleanup(os.close, r_fd)
+        self.addCleanup(os.close, w_fd)
+        os.write(w_fd, b'stale-h264-bytes' * 10)
+        pipeline = DisplayPipeline()
+        pipeline.fd = r_fd
+        self.assertEqual(pipeline.drain(), 160)
+        self.assertEqual(pipeline.drain(), 0)

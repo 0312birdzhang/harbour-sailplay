@@ -1,4 +1,4 @@
-QT += quick qml dbus network
+QT += quick qml dbus network sql
 CONFIG += console c++14 sailfishapp
 TEMPLATE = app
 TARGET = sailplay-communication
