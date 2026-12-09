@@ -565,6 +565,7 @@ class CarUiController : public QObject
     Q_PROPERTY(int projectionFps READ projectionFps NOTIFY projectionSettingsChanged)
     Q_PROPERTY(QStringList projectionResolutions READ projectionResolutions NOTIFY projectionSettingsChanged)
     Q_PROPERTY(int maximumFps READ maximumFps NOTIFY projectionSettingsChanged)
+    Q_PROPERTY(QVariantMap safeAreaInsets READ safeAreaInsets NOTIFY projectionSettingsChanged)
     Q_PROPERTY(int projectionProtocolIndex READ projectionProtocolIndex NOTIFY projectionProtocolChanged)
     Q_PROPERTY(QString activeProjectionProtocol READ activeProjectionProtocol NOTIFY projectionProtocolChanged)
     Q_PROPERTY(QString projectionConnectionState READ projectionConnectionState NOTIFY projectionProtocolChanged)
@@ -1363,6 +1364,24 @@ public:
     int maximumFps() const {
         QSettings caps(QStringLiteral("/run/sailplay-display.ini"), QSettings::IniFormat);
         return qBound(1, caps.value(QStringLiteral("Display/maxFPS"), 30).toInt(), 60);
+    }
+    QVariantMap safeAreaInsets() const {
+        QSettings caps(QStringLiteral("/run/sailplay-display.ini"), QSettings::IniFormat);
+        QSettings user(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);
+        const int nativeW = caps.value(QStringLiteral("Display/width"), 0).toInt();
+        const int nativeH = caps.value(QStringLiteral("Display/height"), 0).toInt();
+        auto pick = [&](const QString &key) {
+            if (user.contains(key)) return qMax(0, user.value(key, 0).toInt());
+            return qMax(0, caps.value(key, 0).toInt());
+        };
+        QVariantMap map;
+        map.insert(QStringLiteral("left"), pick(QStringLiteral("Display/safeLeft")));
+        map.insert(QStringLiteral("top"), pick(QStringLiteral("Display/safeTop")));
+        map.insert(QStringLiteral("right"), pick(QStringLiteral("Display/safeRight")));
+        map.insert(QStringLiteral("bottom"), pick(QStringLiteral("Display/safeBottom")));
+        map.insert(QStringLiteral("nativeWidth"), nativeW);
+        map.insert(QStringLiteral("nativeHeight"), nativeH);
+        return map;
     }
     int projectionFps() const {
         QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);

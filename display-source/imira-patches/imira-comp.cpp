@@ -38,6 +38,7 @@
 #include <QHash>
 #include <QImage>
 #include <QProcess>
+#include <QSettings>
 
 #include <QGuiApplication>
 #include <QOffscreenSurface>
@@ -748,10 +749,43 @@ public:
         // cannot draw outside the 1780px content area.
         m_contentRoot = new QQuickItem(m_window->contentItem());
         kDockW = qRound(140.0 * qMin(width / (height > width ? 900.0 : 1920.0), height / 720.0));
-        m_contentRoot->setPosition(QPointF(kDockW, 0));
-        m_contentRoot->setSize(QSizeF(m_width - kDockW, m_height));
+        loadSafeArea();
+        m_contentRoot->setPosition(QPointF(m_safeLeft + kDockW, m_safeTop));
+        m_contentRoot->setSize(QSizeF(m_contentW, m_contentH));
         m_contentRoot->setClip(true);
         m_contentRoot->setZ(1);
+    }
+
+    void loadSafeArea()
+    {
+        QSettings caps(QStringLiteral("/run/sailplay-display.ini"), QSettings::IniFormat);
+        QSettings user(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);
+        const int nativeW = caps.value(QStringLiteral("Display/width"), 0).toInt();
+        const int nativeH = caps.value(QStringLiteral("Display/height"), 0).toInt();
+        auto pick = [&](const QString &key) {
+            if (user.contains(key)) return qMax(0, user.value(key, 0).toInt());
+            return qMax(0, caps.value(key, 0).toInt());
+        };
+        const double sx = nativeW > 0 ? double(m_width) / double(nativeW) : 1.0;
+        const double sy = nativeH > 0 ? double(m_height) / double(nativeH) : 1.0;
+        const int left = qRound(pick(QStringLiteral("Display/safeLeft")) * sx);
+        const int top = qRound(pick(QStringLiteral("Display/safeTop")) * sy);
+        const int right = qRound(pick(QStringLiteral("Display/safeRight")) * sx);
+        const int bottom = qRound(pick(QStringLiteral("Display/safeBottom")) * sy);
+        if (m_width - left - right - kDockW >= 200 && m_height - top - bottom >= 240) {
+            m_safeLeft = left;
+            m_safeTop = top;
+            m_safeRight = right;
+            m_safeBottom = bottom;
+        } else {
+            m_safeLeft = m_safeTop = m_safeRight = m_safeBottom = 0;
+        }
+        m_contentW = m_width - m_safeLeft - m_safeRight - kDockW;
+        m_contentH = m_height - m_safeTop - m_safeBottom;
+        if (m_safeLeft || m_safeTop || m_safeRight || m_safeBottom) {
+            fprintf(stderr, "imira-comp: safe area insets L=%d T=%d R=%d B=%d content=%dx%d\n",
+                    m_safeLeft, m_safeTop, m_safeRight, m_safeBottom, m_contentW, m_contentH);
+        }
     }
 
     void surfaceCreated(QWaylandSurface *surface) override
@@ -892,7 +926,7 @@ public:
                 if (!watchedItem || !watchedItem->surface()) return;
                 QWaylandSurfaceItem *item = watchedItem.data();
                 QWaylandSurface *surface = item->surface();
-                const QSize full(m_width - kDockW, m_height);
+                const QSize full(m_contentW, m_contentH);
                 if (surface->property("sailplayMapBootstrap").toBool()
                         && surface->size() == full) {
                     // Acknowledge the initialized full-content buffer before
@@ -940,11 +974,11 @@ public:
                     pendingSurface->setProperty("sailplayViewportReady", true);
                     const bool bootstrap = m_dashboard && !m_dashboardMap.isEmpty()
                         && c.appKey == m_dashboardMap
-                        && pendingSurface->size() != QSize(m_width - kDockW, m_height);
+                        && pendingSurface->size() != QSize(m_contentW, m_contentH);
                     pendingSurface->setProperty("sailplayMapBootstrap", bootstrap);
                     const QQuickItem *viewport = pendingItem->parentItem();
                     requestViewport(pendingSurface.data(), bootstrap
-                        ? QSize(m_width - kDockW, m_height)
+                        ? QSize(m_contentW, m_contentH)
                         : QSize(qRound(viewport->width()), qRound(viewport->height())));
                     syncContent(pendingItem.data());
                     break;
@@ -964,8 +998,8 @@ public:
             QObject::connect(surface, &QObject::destroyed, &m_surfaceCallbacks,
                              [this, pendingItem](QObject *) { if (pendingItem) removeContent(pendingItem.data()); });
             fprintf(stderr,
-                    "imira-comp: carlife content '%s' %dx%d at x=%d\n",
-                    qPrintable(title), m_width - kDockW, m_height, kDockW);
+                    "imira-comp: carlife content '%s' %dx%d at x=%d y=%d\n",
+                    qPrintable(title), m_contentW, m_contentH, m_safeLeft + kDockW, m_safeTop);
         });
         // Content viewport negotiation is deferred until after mapping.
         // The shell configures its own global size in the mapped branch.
@@ -1091,7 +1125,7 @@ public:
     {
         if (!surface->property("sailplayViewportReady").toBool()) return;
         if (surface->property("sailplayMapBootstrap").toBool()
-                && size != QSize(m_width - kDockW, m_height)) return;
+                && size != QSize(m_contentW, m_contentH)) return;
         QWaylandClient *client = surface->client();
         if (client->property("sailplayViewportSize").toSize() != size) {
             struct Update { QWaylandOutput *output; QSize size; int sent; } update{primaryOutput(), size, 0};
@@ -1151,10 +1185,11 @@ public:
 
     void layoutDashboard()
     {
-        const qreal aw = m_width - kDockW;
+        const qreal aw = m_contentW;
+        const qreal ah = m_contentH;
         const qreal scale = qMin(m_width / (m_height > m_width ? 900.0 : 1920.0), m_height / 720.0);
         const qreal gap = 16 * scale;
-        const qreal top = 16.0 * m_height / 720.0;
+        const qreal top = 16.0 * ah / 720.0;
         const qreal mapWidth = (aw - 3 * gap) * 0.65;
         for (ContentWin &c : m_content) {
             if (!m_dashboard && !c.visible) continue;
@@ -1169,8 +1204,8 @@ public:
             viewport->setPosition(m_dashboard
                 ? QPointF(map ? 0 : mapWidth + 2 * gap, top) : QPointF(0, 0));
             viewport->setSize(m_dashboard
-                ? QSizeF(map ? mapWidth + 16 * scale : aw - mapWidth - 3 * gap, m_height - 2 * top)
-                : QSizeF(aw, m_height));
+                ? QSizeF(map ? mapWidth + 16 * scale : aw - mapWidth - 3 * gap, ah - 2 * top)
+                : QSizeF(aw, ah));
             if (m_dashboard) {
                 c.visible = map || music;
                 viewport->setVisible(c.visible);
@@ -1178,7 +1213,7 @@ public:
             }
             const QSize requested = m_dashboard
                 ? QSize(qRound(viewport->width()), qRound(viewport->height()))
-                : QSize(qRound(aw), m_height);
+                : QSize(qRound(aw), qRound(ah));
             requestViewport(c.item->surface(), requested);
             syncContent(c.item);
         }
@@ -1473,6 +1508,8 @@ private:
 
     // CarLife shell/content state (see contentItemAt / pollCarlifeCmd)
     int kDockW = 140;   // scaled to the selected projection resolution
+    int m_safeLeft = 0, m_safeTop = 0, m_safeRight = 0, m_safeBottom = 0;
+    int m_contentW = 0, m_contentH = 0;
     QWaylandSurfaceItem *m_shellItem = nullptr;
     QQuickItem *m_contentRoot = nullptr;
     QVector<ContentWin> m_content;

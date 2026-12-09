@@ -1,7 +1,12 @@
 import tempfile
 from pathlib import Path
 import unittest
-from carplay_proto.displaysettings import load_settings, display_modes, publish_display
+from carplay_proto.displaysettings import (
+    load_settings,
+    display_modes,
+    display_safe_insets,
+    publish_display,
+)
 from carplay_proto.display import DisplayPipeline
 
 
@@ -52,3 +57,37 @@ class ProjectionSettingsTests(unittest.TestCase):
         for width in (0, -1, 801, 100000):
             with self.assertRaises(ValueError):
                 display_modes({'widthPixels': width, 'heightPixels': 480})
+
+    def test_safe_area_insets_from_view_areas(self):
+        display = {
+            'widthPixels': 1920,
+            'heightPixels': 720,
+            'viewAreas': [{
+                'widthPixels': 1920,
+                'heightPixels': 720,
+                'safeArea': {
+                    'originX': 180,
+                    'originY': 24,
+                    'widthPixels': 1620,
+                    'heightPixels': 600,
+                },
+            }],
+        }
+        self.assertEqual(display_safe_insets(display), (180, 24, 120, 96))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'display.ini'
+            publish_display(display, str(path))
+            text = path.read_text()
+            self.assertIn('safeLeft=180', text)
+            self.assertIn('safeTop=24', text)
+            self.assertIn('safeRight=120', text)
+            self.assertIn('safeBottom=96', text)
+
+    def test_invalid_or_missing_safe_area_falls_back_to_zero(self):
+        self.assertEqual(display_safe_insets({'widthPixels': 1920, 'heightPixels': 720}), (0, 0, 0, 0))
+        too_small = {
+            'widthPixels': 800,
+            'heightPixels': 480,
+            'viewAreas': [{'safeArea': {'originX': 300, 'originY': 100, 'widthPixels': 200, 'heightPixels': 100}}],
+        }
+        self.assertEqual(display_safe_insets(too_small), (0, 0, 0, 0))

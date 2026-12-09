@@ -17,9 +17,21 @@ Window {
     transformOrigin: Item.TopLeft
     property string clockText: Qt.formatDateTime(new Date(), "hh:mm")
     property var status: carController.status
+    property var safeInsets: carController.safeAreaInsets
+    property real safeScaleX: (safeInsets.nativeWidth > 0 ? projectionWindow.width / safeInsets.nativeWidth : 1) / scale
+    property real safeScaleY: (safeInsets.nativeHeight > 0 ? projectionWindow.height / safeInsets.nativeHeight : 1) / scale
+    property real rawSafeLeft: Math.max(0, (safeInsets.left || 0) * safeScaleX)
+    property real rawSafeTop: Math.max(0, (safeInsets.top || 0) * safeScaleY)
+    property real rawSafeRight: Math.max(0, (safeInsets.right || 0) * safeScaleX)
+    property real rawSafeBottom: Math.max(0, (safeInsets.bottom || 0) * safeScaleY)
+    property bool safeValid: width - rawSafeLeft - rawSafeRight >= 320 && height - rawSafeTop - rawSafeBottom >= 240
+    property real safeLeft: safeValid ? rawSafeLeft : 0
+    property real safeTop: safeValid ? rawSafeTop : 0
+    property real safeRight: safeValid ? rawSafeRight : 0
+    property real safeBottom: safeValid ? rawSafeBottom : 0
     property var apps: carController.tiles
-    property int gridColumns: Math.max(1, Math.min(6, Math.floor((width - dock.width - 64) / 350)))
-    property int gridRows: Math.max(1, Math.min(4, Math.floor((height - 114) / 270)))
+    property int gridColumns: Math.max(1, Math.min(6, Math.floor((safeArea.width - dock.width - 64) / 350)))
+    property int gridRows: Math.max(1, Math.min(4, Math.floor((safeArea.height - 114) / 270)))
     property int pageSize: gridColumns * gridRows
     property int pageCount: Math.max(1, Math.ceil((apps.length + 3) / pageSize))
     property bool settingsOpen: false
@@ -44,6 +56,13 @@ Window {
         source: carPalette.wallpaper
         smooth: true; asynchronous: true
     }
+    Item {
+        id: safeArea
+        objectName: "safeArea"
+        x: root.safeLeft
+        y: root.safeTop
+        width: Math.max(320, root.width - root.safeLeft - root.safeRight)
+        height: Math.max(240, root.height - root.safeTop - root.safeBottom)
     Item {
         id: dock
         width: Math.round(140 * root.scale) / root.scale; height: parent.height
@@ -128,7 +147,7 @@ Window {
     Silica.SlideshowView {
         id: pages
         visible: carController.currentApp === "" && !carController.dashboardActive && !carController.musicActive && !root.settingsOpen
-        x: dock.width; width: root.width - x; height: root.height - 66
+        x: dock.width; width: safeArea.width - x; height: safeArea.height - 66
         itemWidth: width; itemHeight: height
         orientation: Qt.Horizontal
         function goToPage(page) {
@@ -218,7 +237,7 @@ Window {
         id: dashboard
         objectName: "dashboard"
         visible: carController.dashboardActive || carController.musicActive
-        x: dock.width; width: root.width - x; height: root.height
+        x: dock.width; width: safeArea.width - x; height: safeArea.height
         // Horizontal design units scale with width; vertical spacing follows height.
         property real verticalGap: height * 16 / 720
         property real mapWidth: (width - 48) * 0.65
@@ -521,7 +540,7 @@ Window {
         objectName: "contentPage"
         visible: carController.contentActive
         x: dock.width + 16; y: 16
-        width: root.width - x - 16; height: root.height - 32
+        width: safeArea.width - x - 16; height: safeArea.height - 32
         provider: carController.content
         palette: carPalette
         player: contentPlayer.available ? contentPlayer : globalNowPlaying
@@ -580,13 +599,13 @@ Window {
         visible: carController.navigationActive
         x: dock.width + 16
         y: 16
-        width: root.width - x - 16
-        height: root.height - 32
+        width: safeArea.width - x - 16
+        height: safeArea.height - 32
         provider: carController.navigation
         palette: carPalette
     }
     Row {
-        visible: pages.visible; y: root.height - 45; x: dock.width + (pages.width - width) / 2; spacing: 16
+        visible: pages.visible; y: safeArea.height - 45; x: dock.width + (pages.width - width) / 2; spacing: 16
         Repeater {
             model: root.pageCount
             Rectangle {
@@ -603,16 +622,16 @@ Window {
     }
     Rectangle {
         visible: root.notice !== ""
-        x: dock.width + 180; y: root.height - 132
-        width: root.width - x - 180; height: 66; radius: 16; color: carPalette.notice
+        x: dock.width + 180; y: safeArea.height - 132
+        width: safeArea.width - x - 180; height: 66; radius: 16; color: carPalette.notice
         Text { anchors.centerIn: parent; text: root.notice; color: carPalette.text; font.pixelSize: 28 }
     }
     CarSettingsPanel {
         visible: root.settingsOpen && carController.currentApp === "" && !carController.dashboardActive && !carController.musicActive
         x: dock.width + 16
         y: 16
-        width: root.width - x - 16
-        height: root.height - 32
+        width: safeArea.width - x - 16
+        height: safeArea.height - 32
         palette: carPalette
         onClosed: root.settingsOpen = false
     }
@@ -621,6 +640,7 @@ Window {
         anchors.fill: parent
         z: 200
         source: "IncomingCallBanner.qml"
+    }
     }
     }
 }
