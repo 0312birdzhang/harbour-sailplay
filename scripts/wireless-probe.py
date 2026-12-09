@@ -382,7 +382,7 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
                         if not controls:
                             raise ValueError('peer has no compatible control session')
                         session = controls[0]
-                        ack_timeout_s = max(0.2, min(5.0, limits[3] / 1000.0))
+                        ack_timeout_s = max(0.5, min(5.0, limits[3] / 1000.0)) if limits[3] else 2.0
                         max_retransmissions = max(3, min(10, limits[5] or 5))
                         peer_syn = True
                         last_rx = packet.sequence

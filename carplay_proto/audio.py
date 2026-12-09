@@ -327,12 +327,12 @@ class AudioSender:
             old.close()
             print('Audio reopen complete dataPort={} streamConnectionID={}'.format(response['dataPort'],stream_id),flush=True)
             return True
-    def prepare(self,timeout=10):
+    def prepare(self,timeout=10,warmup=1.0):
         """Wait for actual PCM before the receiver starts its audio resource."""
         if self.process is not None:return
         started=time.monotonic()
-        print('Audio preparation started codec={} warmupSeconds=4 timeoutSeconds={}'.format(
-            'AAC-LC' if self.aac else 'PCM',timeout),flush=True)
+        print('Audio preparation started codec={} warmupSeconds={} timeoutSeconds={}'.format(
+            'AAC-LC' if self.aac else 'PCM',warmup,timeout),flush=True)
         avoid_diplay_audio_loop(self.receiver_info)
         from .runtime_logging import ProcessOutput
         self.process=subprocess.Popen(['su','defaultuser','-s','/bin/sh','-c',
@@ -346,7 +346,7 @@ class AudioSender:
             self.aac_capture=AacCapture(self.process.stdout,self.stop,lambda:self.gain,sample_rate=self.sample_rate)
             while True:
                 self.initial_aac=self.aac_capture.reader.frame(max(.1,timeout-(time.monotonic()-started)))
-                if time.monotonic()-started>=4:break
+                if time.monotonic()-started>=warmup:break
             print('AAC capture/encoder ready elapsedMs={:.1f} bytes={}'.format((time.monotonic()-started)*1000,len(self.initial_aac)),flush=True)
             return
         self.initial_pcm=b''
@@ -362,7 +362,7 @@ class AudioSender:
             # Discard warm-up PCM; retain only one fresh packet, never seconds
             # of old playback while Bluetooth profiles and PA routes settle.
             self.initial_pcm=(self.initial_pcm+data)[-1408:]
-            if now-started>=4 and len(self.initial_pcm)==1408:break
+            if now-started>=warmup and len(self.initial_pcm)==1408:break
         print('Audio capture ready elapsedMs={:.1f} bufferedFrames={}'.format(
             (time.monotonic()-started)*1000,len(self.initial_pcm)//4),flush=True)
 

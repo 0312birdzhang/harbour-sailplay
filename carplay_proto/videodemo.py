@@ -650,32 +650,7 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
                 'event_thread_alive': bool(events and events.thread.is_alive()),
             })
             power.start()
-        phase = 'event-connect'
-        before = time.monotonic()
-        checkpoint(phase + '-start')
-        events = DemoEvents(address,int(setup_info['eventPort']),interface,shared,
-                            event_command)
-        checkpoint(phase + '-ready', before)
-        if live and info.get('hidDevices'):
-            arm_hid_devices(client, info)
-        if setup_info.get('keepAlivePort'):
-            try:
-                udp_keepalive = UdpKeepAlive(address, int(setup_info['keepAlivePort']), interface)
-            except Exception as error:
-                print('UDP keepAlive start failed: {}: {}'.format(type(error).__name__, error), flush=True)
         first_live_frame = None
-        if live:
-            commands = UiCommands()
-            from .display import DisplayPipeline
-            pipeline = DisplayPipeline(width,height,fps)
-            phase = 'display-start'
-            before = time.monotonic()
-            checkpoint(phase + '-start')
-            pipeline.start()
-            source = pipeline.frames(seconds)
-            first_live_frame = next(source)
-            checkpoint(phase + '-first-frame-ready', before)
-            print('Live screen first IDR ready: {} bytes'.format(sum(map(len,first_live_frame[1]))),flush=True)
         payload = {'streams':[{'type':110,'streamConnectionID':stream_id,'latencyMs':100,'uuid':display['uuid']}]}
         if live:
             from .audio import AudioSender
@@ -704,12 +679,48 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             from .mobiledata import MobileDataKeeper
             mobile_data = MobileDataKeeper()
             mobile_data.start()
-        if audio:
-            phase = 'audio-prepare'
+            # Prepare local audio capture in parallel with DisplayPipeline before
+            # connecting DemoEvents so strict head units (e.g. BMW AirTunes/490.0)
+            # receive RECORD + Screen SETUP + /feedback within <0.5s of event connect.
+            audio_prep_error = []
+            audio_prep_before = time.monotonic()
+            checkpoint('audio-prepare-start')
+            def _prepare_audio():
+                try:
+                    audio.prepare()
+                except Exception as exc:
+                    audio_prep_error.append(exc)
+            audio_prep_thread = threading.Thread(target=_prepare_audio, daemon=True)
+            audio_prep_thread.start()
+            commands = UiCommands()
+            from .display import DisplayPipeline
+            pipeline = DisplayPipeline(width,height,fps)
+            phase = 'display-start'
             before = time.monotonic()
             checkpoint(phase + '-start')
-            audio.prepare()
-            checkpoint(phase + '-ready', before)
+            pipeline.start()
+            source = pipeline.frames(seconds)
+            first_live_frame = next(source)
+            checkpoint(phase + '-first-frame-ready', before)
+            print('Live screen first IDR ready: {} bytes'.format(sum(map(len,first_live_frame[1]))),flush=True)
+            phase = 'audio-prepare'
+            audio_prep_thread.join()
+            if audio_prep_error:
+                raise audio_prep_error[0]
+            checkpoint('audio-prepare-ready', audio_prep_before)
+        phase = 'event-connect'
+        before = time.monotonic()
+        checkpoint(phase + '-start')
+        events = DemoEvents(address,int(setup_info['eventPort']),interface,shared,
+                            event_command)
+        checkpoint(phase + '-ready', before)
+        if live and info.get('hidDevices'):
+            arm_hid_devices(client, info)
+        if setup_info.get('keepAlivePort'):
+            try:
+                udp_keepalive = UdpKeepAlive(address, int(setup_info['keepAlivePort']), interface)
+            except Exception as error:
+                print('UDP keepAlive start failed: {}: {}'.format(type(error).__name__, error), flush=True)
         # Start the session before adding streams. HSAE starts audio receive
         # workers from SETUP only when the session's started flag is already set;
         # RECORD after stream SETUP starts ALSA but leaves the UDP queue unread.
