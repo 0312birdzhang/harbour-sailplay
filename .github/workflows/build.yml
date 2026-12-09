@@ -18,6 +18,8 @@ jobs:
     name: Build aarch64
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      artifact-name: ${{ steps.rpm-artifact.outputs.name }}
 
     steps:
       - name: Checkout
@@ -56,10 +58,21 @@ jobs:
               cp "$HOME"/rpmbuild/RPMS/aarch64/harbour-sailplay-*.aarch64.rpm /output/
             ' -- "$SAILFISH_RELEASE"
 
+      - name: Select RPM artifact name
+        id: rpm-artifact
+        shell: bash
+        run: |
+          name=harbour-sailplay-aarch64-rpm
+          case "$GITHUB_REF" in
+            refs/heads/master) name+=-master ;;
+            refs/tags/*) name+=-tag ;;
+          esac
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
       - name: Upload RPM
         uses: actions/upload-artifact@v4
         with:
-          name: harbour-sailplay-aarch64-rpm
+          name: ${{ steps.rpm-artifact.outputs.name }}
           path: output/*.rpm
           if-no-files-found: error
 
@@ -73,3 +86,33 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" output/*.rpm --title "$GITHUB_REF_NAME" --generate-notes
           fi
+
+  retain-rpms:
+    needs: build
+    if: github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    concurrency:
+      group: rpm-retention-${{ needs.build.outputs.artifact-name }}
+      cancel-in-progress: false
+    steps:
+      - name: Keep the latest five RPM artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: ${{ needs.build.outputs.artifact-name }}
+        run: |
+          set -euo pipefail
+          case "$ARTIFACT_NAME" in
+            harbour-sailplay-aarch64-rpm-master|harbour-sailplay-aarch64-rpm-tag) ;;
+            *) exit 1 ;;
+          esac
+          gh api --paginate --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" \
+            -f name="$ARTIFACT_NAME" -F per_page=100 |
+            jq -sr --arg name "$ARTIFACT_NAME" '
+              [.[].artifacts[] | select(.name == $name and (.expired | not))]
+              | sort_by(.created_at, .id) | reverse | .[5:] | .[].id
+            ' |
+            while IFS= read -r id; do
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+            done
