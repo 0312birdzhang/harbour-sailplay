@@ -1,9 +1,4 @@
-"""HSAE iAP2 route guidance primitives recovered from the receiver.
-
-Only fields traced through the receiver bridge are named here. Enum values
-are deliberately supplied by the caller until an iPhone trace verifies them.
-See NAVIGATION.md for the binary identity and interpretation limits.
-"""
+"""Encode iAP2 route guidance and parse receiver subscriptions."""
 
 import struct
 
@@ -14,6 +9,7 @@ START = 0x5200
 ROUTE = 0x5201
 MANEUVER = 0x5202
 STOP = 0x5203
+LANE = 0x5204
 
 
 def _integer(value, width):
@@ -44,8 +40,9 @@ def _text(value, max_code_units=30):
 def route_update(state, maneuver_state, current_road, destination,
                  remaining_seconds, remaining_display, remaining_units,
                  next_display, next_units, component=None, index=None,
-                 next_meters=None, remaining_meters=None):
-    """Build the fields consumed by HSAE's handleRouteGuidanceUpdate.
+                 next_meters=None, remaining_meters=None, *,
+                 maneuver_count=None, lane_index=None, lane_showing=None):
+    """Encode the route snapshot with optional maneuver and lane state.
 
     State and unit enums are raw iAP2 values, not Organic Maps enums.
     Remaining time is seconds, not an absolute ETA or floating-point value.
@@ -63,6 +60,14 @@ def route_update(state, maneuver_state, current_road, destination,
         fields.append((7, _integer(remaining_meters, 4)))
     if index is not None:
         fields.append((13, _integer(index, 2)))
+    elif maneuver_count == 0:
+        fields.append((13, b''))
+    if maneuver_count is not None:
+        fields.append((14, _integer(maneuver_count, 2)))
+    if lane_index is not None:
+        fields.append((16, _integer(lane_index, 2)))
+    if lane_showing is not None:
+        fields.append((18, _integer(lane_showing, 1)))
     return Frame(ROUTE, b"".join(encode_param(key, value) for key, value in fields))
 
 
@@ -77,8 +82,22 @@ def maneuver_information(maneuver_type, after_road, driving_side, component=None
     return Frame(MANEUVER, b"".join(encode_param(key, value) for key, value in fields))
 
 
+def lane_information(component, index, lanes):
+    """Encode one lane event with a repeated LaneInformations parameter."""
+    fields = [encode_param(0, _integer(component, 2)), encode_param(1, _integer(index, 2))]
+    for position, (status, angles) in enumerate(lanes):
+        info = encode_param(0, _integer(position, 2)) + encode_param(1, _integer(status, 1))
+        info += encode_param(2, b''.join(struct.pack('>h', angle) for angle in angles))
+        if len(angles) > 1:
+            # The provider recommends the lane but supplies no preferred branch.
+            # Use the unknown-angle sentinel to suppress the receiver's first-angle fallback.
+            info += encode_param(3, struct.pack('>h', 1000))
+        fields.append(encode_param(2, info))
+    return Frame(LANE, b''.join(fields))
+
+
 class NavigationSubscription:
-    """Per-RFCOMM subscription state; no navigation is sent implicitly.
+    """Track the receiver's subscription on the current iAP2 link.
 
     Parse before mutating so a malformed request cannot erase a valid one.
     The HSAE stop implementation serializes its component ID in host order;
@@ -110,4 +129,6 @@ class NavigationSubscription:
         elif self.component in (identifier, struct.unpack("<H", component)[0]):
             self.component = None
             self.options = frozenset()
+        else:
+            return False
         return True

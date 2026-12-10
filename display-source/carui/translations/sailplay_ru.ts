@@ -318,6 +318,10 @@ Start music on your phone</source>
       <translation>Приёмник CarPlay и проверка совместимости</translation>
     </message>
     <message>
+      <source>Instrument navigation, lane guidance and CarPlay view-area reference</source>
+      <translation>Справочные материалы по навигации на приборной панели, подсказкам по полосам и областям отображения CarPlay</translation>
+    </message>
+    <message>
       <source>Application UI and music controls</source>
       <translation>Интерфейс приложения и управление музыкой</translation>
     </message>

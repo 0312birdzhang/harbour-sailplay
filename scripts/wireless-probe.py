@@ -597,13 +597,11 @@ def probe(sock, stop, duration, certificate_out=None, accessory_key=None,
                                         logging.warning('ignoring navigation subscription before authentication')
                                         continue
                                     try:
-                                        navigation.offer(frame)
+                                        if not navigation.offer(frame):
+                                            continue
                                     except ValueError as error:
                                         logging.warning('invalid navigation subscription: %s', error)
                                         continue
-                                    navigation_batch = []
-                                    navigation_sender.reset()
-                                    navigation_check_at = 0
                                     navigation_batch = []
                                     navigation_sender.reset()
                                     navigation_check_at = 0

@@ -318,6 +318,10 @@ Musik auf dem Telefon starten</translation>
       <translation>CarPlay-Empfänger und Kompatibilitätstests</translation>
     </message>
     <message>
+      <source>Instrument navigation, lane guidance and CarPlay view-area reference</source>
+      <translation>Referenz für Instrumentennavigation, Spurführung und CarPlay-Anzeigebereiche</translation>
+    </message>
+    <message>
       <source>Application UI and music controls</source>
       <translation>Anwendungsoberfläche und Musiksteuerung</translation>
     </message>

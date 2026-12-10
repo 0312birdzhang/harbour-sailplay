@@ -6,6 +6,7 @@ from carplay_proto.displaysettings import (
     display_modes,
     display_safe_insets,
     publish_display,
+    view_area_insets,
 )
 from carplay_proto.display import DisplayPipeline
 
@@ -91,3 +92,22 @@ class ProjectionSettingsTests(unittest.TestCase):
             'viewAreas': [{'safeArea': {'originX': 300, 'originY': 100, 'widthPixels': 200, 'heightPixels': 100}}],
         }
         self.assertEqual(display_safe_insets(too_small), (0, 0, 0, 0))
+
+    def test_initial_area_and_live_replacement_use_pixel_origins(self):
+        display = {
+            'widthPixels': 1920, 'heightPixels': 720, 'maxFPS': 60,
+            'initialViewArea': 1,
+            'viewAreas': [{}, {'originXPixels': 64, 'originYPixels': 16,
+                               'safeArea': {'originXPixels': 100, 'originYPixels': 24,
+                                            'widthPixels': 1600, 'heightPixels': 600}}],
+        }
+        self.assertEqual(display_safe_insets(display), (164, 40, 156, 80))
+        for invalid in (-1, 2, True, '1', None):
+            self.assertIsNone(view_area_insets(display, invalid))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'display.ini'
+            publish_display(display, str(path))
+            self.assertIn('safeLeft=164', path.read_text())
+            publish_display(display, str(path), insets=view_area_insets(display, 0))
+            self.assertIn('safeLeft=0', path.read_text())
+            self.assertIn('maxFPS=60', path.read_text())

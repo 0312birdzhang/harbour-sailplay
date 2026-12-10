@@ -522,8 +522,8 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
     pipeline = None
     width,height,fps=1920,720,30
     if live:
-        from .displaysettings import load_settings, publish_display
-        publish_display(display)
+        from .displaysettings import display_safe_insets, load_settings, publish_display, view_area_insets
+        current_insets = display_safe_insets(display)
         width,height,fps=load_settings(display=display)
         print('Projection settings: {}x{} {}fps'.format(width,height,fps),flush=True)
     if not live:
@@ -561,6 +561,20 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
                 media.iap_report(component,data)
         iap_tunnel=IAPTunnel(lambda sock,stop:iap_link(sock,stop,on_hid=iap_hid),lambda data:send_iap(client,data))
     def event_command(value):
+        nonlocal current_insets
+        if live and value.get('type') == 'updateViewArea':
+            params = value.get('params')
+            if not isinstance(params, dict) or params.get('uuid') != display['uuid']:
+                return {'status': -6705}
+            index = params.get('viewAreaIndex')
+            insets = view_area_insets(display, index)
+            if insets is None:
+                return {'status': -6705}
+            if insets != current_insets:
+                publish_display(display, insets=insets)
+                current_insets = insets
+                print('Display view area changed index={} insets={}'.format(index, insets), flush=True)
+            return {'status': 0}
         if vehicle_theme is not None:
             result = vehicle_theme.command(value)
             if result is not None:
@@ -698,7 +712,7 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             phase = 'display-start'
             before = time.monotonic()
             checkpoint(phase + '-start')
-            pipeline.start()
+            pipeline.start(display=display)
             source = pipeline.frames(seconds)
             first_live_frame = next(source)
             checkpoint(phase + '-first-frame-ready', before)
@@ -876,9 +890,9 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             ('udp_keepalive', udp_keepalive),
             ('screen', screen),
             ('commands', commands),
+            ('events', events),
             ('pipeline', pipeline),
             ('video', video),
-            ('events', events),
             ('touch', touch),
             ('hid_nav', hid_nav),
         ))

@@ -318,6 +318,10 @@ Lancez la musique sur votre téléphone</translation>
       <translation>Récepteur CarPlay et tests de compatibilité</translation>
     </message>
     <message>
+      <source>Instrument navigation, lane guidance and CarPlay view-area reference</source>
+      <translation>Référence pour la navigation au combiné, le guidage de voie et les zones d’affichage CarPlay</translation>
+    </message>
+    <message>
       <source>Application UI and music controls</source>
       <translation>Interface et commandes musicales</translation>
     </message>

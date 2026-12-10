@@ -149,8 +149,10 @@ class VideoDemoTests(unittest.TestCase):
             return 200, {}, b''
 
         client.request.side_effect = request
-        info = {'displays': [{'widthPixels': 2264, 'heightPixels': 976, 'uuid': 'display'}]}
-        with patch('carplay_proto.displaysettings.publish_display'), \
+        display = {'widthPixels': 2264, 'heightPixels': 976, 'uuid': 'display',
+                   'viewAreas': [{}, {'safeArea': {'originXPixels': 160, 'widthPixels': 1920}}]}
+        info = {'displays': [display]}
+        with patch('carplay_proto.displaysettings.publish_display') as publish, \
              patch('carplay_proto.displaysettings.load_settings', return_value=(2264, 976, 30)), \
              patch('carplay_proto.videodemo.DemoEvents') as events_cls, \
              patch('carplay_proto.videodemo.UiCommands'), \
@@ -165,6 +167,17 @@ class VideoDemoTests(unittest.TestCase):
              patch('carplay_proto.audio.AudioSender') as audio_cls, \
              patch('carplay_proto.mobiledata.MobileDataKeeper'), \
              patch('carplay_proto.callaudio.CallAudioRouter'):
+            def connect_events(address, port, interface, shared, handler):
+                command = {'type': 'updateViewArea', 'params': {'uuid': 'display', 'viewAreaIndex': 1}}
+                self.assertEqual(handler(command), {'status': 0})
+                self.assertEqual(handler(command), {'status': 0})
+                command['params']['viewAreaIndex'] = 2
+                self.assertEqual(handler(command), {'status': -6705})
+                command['params'] = {'uuid': 'cluster', 'viewAreaIndex': 0}
+                self.assertEqual(handler(command), {'status': -6705})
+                return events_cls.return_value
+
+            events_cls.side_effect = connect_events
             events_cls.return_value.stop.is_set.return_value = False
             feedback_cls.return_value.stop.is_set.return_value = False
             audio = audio_cls.return_value
@@ -184,6 +197,9 @@ class VideoDemoTests(unittest.TestCase):
             run_demo(client, 'receiver', None, bytes(32), {'eventPort': 1}, info, live=True)
 
         self.assertLess(order.index('audio-prepare'), order.index('SETUP-110'))
+        self.assertEqual(order.count('SETUP-110'), 1)
+        pipeline.start.assert_called_once_with(display=display)
+        publish.assert_called_once_with(display, insets=(160, 0, 184, 0))
         self.assertIn('drain', order)
         self.assertIn('keyframe', order)
         self.assertEqual(pipeline.frames.call_count, 2)

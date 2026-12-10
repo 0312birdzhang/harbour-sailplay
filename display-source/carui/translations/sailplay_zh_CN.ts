@@ -322,6 +322,10 @@ Start music on your phone</source>
       <translation>CarPlay 接收端与互操作测试</translation>
     </message>
     <message>
+      <source>Instrument navigation, lane guidance and CarPlay view-area reference</source>
+      <translation>仪表导航、车道指引和 CarPlay 显示区域参考</translation>
+    </message>
+    <message>
       <source>Application UI and music controls</source>
       <translation>应用界面与音乐控制</translation>
     </message>

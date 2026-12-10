@@ -35,6 +35,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QHash>
 #include <QImage>
 #include <QProcess>
@@ -749,17 +750,25 @@ public:
         // cannot draw outside the 1780px content area.
         m_contentRoot = new QQuickItem(m_window->contentItem());
         kDockW = qRound(140.0 * qMin(width / (height > width ? 900.0 : 1920.0), height / 720.0));
-        loadSafeArea();
-        m_contentRoot->setPosition(QPointF(m_safeLeft + kDockW, m_safeTop));
-        m_contentRoot->setSize(QSizeF(m_contentW, m_contentH));
         m_contentRoot->setClip(true);
         m_contentRoot->setZ(1);
+        const QString capsPath = QStringLiteral("/run/sailplay-display.ini");
+        auto *watcher = new QFileSystemWatcher(&m_surfaceCallbacks);
+        if (QFileInfo::exists(capsPath)) watcher->addPath(capsPath);
+        QObject::connect(watcher, &QFileSystemWatcher::fileChanged, &m_surfaceCallbacks,
+                         [this, watcher](const QString &path) {
+            // The publisher atomically replaces the file, which removes the old watch.
+            if (QFileInfo::exists(path) && !watcher->files().contains(path)) watcher->addPath(path);
+            loadSafeArea();
+        });
+        loadSafeArea();
     }
 
     void loadSafeArea()
     {
         QSettings caps(QStringLiteral("/run/sailplay-display.ini"), QSettings::IniFormat);
         QSettings user(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);
+        caps.sync();
         const int nativeW = caps.value(QStringLiteral("Display/width"), 0).toInt();
         const int nativeH = caps.value(QStringLiteral("Display/height"), 0).toInt();
         auto pick = [&](const QString &key) {
@@ -782,10 +791,14 @@ public:
         }
         m_contentW = m_width - m_safeLeft - m_safeRight - kDockW;
         m_contentH = m_height - m_safeTop - m_safeBottom;
-        if (m_safeLeft || m_safeTop || m_safeRight || m_safeBottom) {
-            fprintf(stderr, "imira-comp: safe area insets L=%d T=%d R=%d B=%d content=%dx%d\n",
-                    m_safeLeft, m_safeTop, m_safeRight, m_safeBottom, m_contentW, m_contentH);
-        }
+        const QPointF position(m_safeLeft + kDockW, m_safeTop);
+        if (m_contentRoot->position() == position
+                && m_contentRoot->width() == m_contentW && m_contentRoot->height() == m_contentH) return;
+        m_contentRoot->setPosition(position);
+        m_contentRoot->setSize(QSizeF(m_contentW, m_contentH));
+        layoutDashboard();
+        fprintf(stderr, "imira-comp: safe area insets L=%d T=%d R=%d B=%d content=%dx%d\n",
+                m_safeLeft, m_safeTop, m_safeRight, m_safeBottom, m_contentW, m_contentH);
     }
 
     void surfaceCreated(QWaylandSurface *surface) override
@@ -1211,10 +1224,11 @@ public:
                 viewport->setVisible(c.visible);
                 c.item->setVisible(c.visible);
             }
-            const QSize requested = m_dashboard
-                ? QSize(qRound(viewport->width()), qRound(viewport->height()))
-                : QSize(qRound(aw), qRound(ah));
-            requestViewport(c.item->surface(), requested);
+            QWaylandSurface *surface = c.item->surface();
+            const QSize requested = surface->property("sailplayMapBootstrap").toBool()
+                ? QSize(m_contentW, m_contentH)
+                : QSize(qRound(viewport->width()), qRound(viewport->height()));
+            requestViewport(surface, requested);
             syncContent(c.item);
         }
     }

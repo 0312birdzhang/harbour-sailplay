@@ -158,6 +158,7 @@ Page {
                     { name: "zzmusic", url: "https://github.com/ZeroX-S/zzmusic", detail: qsTranslate("Sailplay", "Music artwork handling") },
                     { name: "Sailfish Connect", url: "https://github.com/R1tschY/harbour-sailfishconnect", detail: qsTranslate("Sailplay", "SailfishOS system integration reference") },
                     { name: "DiPlay", url: "https://github.com/shihabal3amri/DiPlay", detail: qsTranslate("Sailplay", "CarPlay receiver and interoperability testing") },
+                    { name: "mib2q-carplay-rgi", url: "https://github.com/luka-dev/mib2q-carplay-rgi", detail: qsTranslate("Sailplay", "Instrument navigation, lane guidance and CarPlay view-area reference") },
                     { name: "CarDeck", url: "https://github.com/shaonialife/cardeck", detail: "Wireless CarPlay protocol notes and multi-vehicle compatibility reference" },
                     { name: "Qt", url: "https://www.qt.io/", detail: qsTranslate("Sailplay", "Application UI and music controls") },
                     { name: "Sailfish Silica", url: "https://docs.sailfishos.org/Reference/Silica/", detail: qsTranslate("Sailplay", "Application UI and music controls") },

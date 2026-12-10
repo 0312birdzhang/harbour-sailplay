@@ -17,6 +17,7 @@
 #include <QTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QSettings>
 #include <QMap>
 #include <QRegExp>
@@ -615,8 +616,17 @@ public:
             m_musicError = message;
             emit rememberedMusicChanged();
         });
+        const QString displayPath = QStringLiteral("/run/sailplay-display.ini");
+        auto *displayWatcher = new QFileSystemWatcher(this);
+        if (QFileInfo::exists(displayPath)) displayWatcher->addPath(displayPath);
+        connect(displayWatcher, &QFileSystemWatcher::fileChanged, this, [this, displayWatcher](const QString &path) {
+            const QFileInfo file(path);
+            if (file.exists() && !displayWatcher->files().contains(path)) displayWatcher->addPath(path);
+            m_displayStamp = file.lastModified();
+            emit projectionSettingsChanged();
+        });
         QTimer *timer = new QTimer(this);
-        connect(timer, &QTimer::timeout, this, [this]() {
+        connect(timer, &QTimer::timeout, this, [this, displayPath, displayWatcher]() {
             const QDateTime stamp = QFileInfo(userConfigPath()).lastModified();
             if (stamp != m_configStamp)
                 reloadConfig();
@@ -644,8 +654,10 @@ public:
                 m_weatherLocations = locations;
                 emit weatherSettingsChanged();
             }
-            const QDateTime displayStamp = QFileInfo(QStringLiteral("/run/sailplay-display.ini")).lastModified();
+            const QDateTime displayStamp = QFileInfo(displayPath).lastModified();
             if (displayStamp != m_displayStamp) {
+                if (displayStamp.isValid() && !displayWatcher->files().contains(displayPath))
+                    displayWatcher->addPath(displayPath);
                 m_displayStamp = displayStamp;
                 emit projectionSettingsChanged();
             }
@@ -1377,6 +1389,7 @@ public:
     }
     QVariantMap safeAreaInsets() const {
         QSettings caps(QStringLiteral("/run/sailplay-display.ini"), QSettings::IniFormat);
+        caps.sync();
         QSettings user(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);
         const int nativeW = caps.value(QStringLiteral("Display/width"), 0).toInt();
         const int nativeH = caps.value(QStringLiteral("Display/height"), 0).toInt();

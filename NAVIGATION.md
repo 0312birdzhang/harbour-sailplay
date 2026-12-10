@@ -22,10 +22,16 @@ requires a subscribed projection session. [SDK contract and examples](sdk/README
 Authenticated RFCOMM workers now send 0x5202 followed by 0x5201 when the
 receiver subscribes with 0x5200 and advertises both messages in identification.
 The existing acknowledged/retried iAP2 queue serializes navigation with control
-traffic; at most one maneuver/route pair is queued, with no per-position backlog.
-0x5203 cancels the subscription. A fresh subscription resends current guidance.
-Stopped, arrived, lost, ambiguous or expired sources clear the receiver once
-using state 2: HSAE suppresses state 0 before the instrument bridge.
+traffic and keeps at most one guidance update in flight. 0x5203 cancels the
+subscription. A fresh 0x5200 resends the current snapshot.
+
+Receivers that advertise 0x5204 get an explicit maneuver count and an independent
+lane event before the route update that selects it. The route hides lanes when
+the provider has no usable lane data. On route end, or when a new subscription
+has no active route, they receive state 0 with an empty maneuver list, zero
+count and hidden lanes. Receivers with the original 0x5201/0x5202 pair use state
+2 to end guidance because HSAE suppresses state 0 before the instrument bridge.
+The extended fields follow the [mib2q-carplay-rgi protocol notes](https://github.com/luka-dev/mib2q-carplay-rgi/blob/main/docs/cluster-and-rgi/IAP2_ROUTE_GUIDANCE_TLVS.md).
 
 The route includes component ID, maneuver index/list, raw distances in meters,
 metric display strings, remaining seconds and road names. Apple turn values

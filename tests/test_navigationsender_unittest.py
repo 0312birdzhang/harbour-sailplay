@@ -1,7 +1,9 @@
 import unittest
-from carplay_proto.navigation import NavigationSubscription, START, STOP
+from carplay_proto.navigation import LANE, MANEUVER, ROUTE, START, STOP, NavigationSubscription
 from carplay_proto.navigationsender import NavigationSender, meters
-from carplay_proto.wire import Frame, encode_param
+from carplay_proto.wire import Frame, encode_param, parse_params
+
+EXTENDED_MESSAGES = {ROUTE, MANEUVER, LANE}
 
 class SenderTests(unittest.TestCase):
     def setUp(self):
@@ -67,3 +69,67 @@ class SenderTests(unittest.TestCase):
             self.frames()
             self.snapshot['navigation']['state']=state
             self.assertEqual(len(self.frames()),1)
+
+    def test_extended_route_clears_once_and_resends_after_subscription(self):
+        start = Frame(START, encode_param(0, b'\0\x10') + encode_param(2, b''))
+        for state in ('stopped', 'arrived', 'unavailable'):
+            with self.subTest(state=state):
+                self.sub.offer(start)
+                self.sender.reset()
+                self.snapshot['navigation']['state'] = 'active'
+                frames = self.sender.frames(self.snapshot, self.sub, EXTENDED_MESSAGES)
+                self.assertEqual([f.message_id for f in frames], [MANEUVER, ROUTE])
+                route = {p.id: p.payload for p in frames[-1].parameters()}
+                self.assertEqual(route[14], b'\0\x01')
+                self.snapshot['navigation']['state'] = state
+                clear, = self.sender.frames(self.snapshot, self.sub, EXTENDED_MESSAGES)
+                self.assertEqual(clear.message_id, ROUTE)
+                fields = {p.id: p.payload for p in clear.parameters()}
+                self.assertEqual((fields[1], fields[13], fields[14], fields[18]),
+                                 (b'\0', b'', b'\0\0', b'\0'))
+                self.assertEqual(self.sender.frames(self.snapshot, self.sub, EXTENDED_MESSAGES), [])
+                self.assertFalse(self.sub.offer(Frame(STOP, encode_param(0, b'\0\x11'))))
+                self.assertTrue(self.sub.offer(start))
+                self.sender.reset()
+                self.assertEqual(self.sender.frames(None, self.sub, EXTENDED_MESSAGES), [clear])
+                self.snapshot['navigation']['state'] = 'active'
+                self.assertEqual(self.sender.frames(self.snapshot, self.sub, EXTENDED_MESSAGES), frames)
+
+    def test_lane_event_changes_independently_of_the_maneuver(self):
+        nav = self.snapshot['navigation']
+        lanes = [{'directions': ['left'], 'active': False},
+                 {'directions': ['straight', 'slight-right'], 'active': True}]
+        nav['lanes'] = lanes
+        frames = self.sender.frames(self.snapshot, self.sub, EXTENDED_MESSAGES)
+        self.assertEqual([f.message_id for f in frames], [MANEUVER, LANE, ROUTE])
+        lane_params = frames[1].parameters()
+        self.assertEqual([(p.id, p.payload) for p in lane_params[:2]], [(0, b'\0\x09'), (1, b'\0\0')])
+        self.assertEqual([p.id for p in lane_params[2:]], [2, 2])
+        left, right = [{p.id: p.payload for p in parse_params(group.payload)} for group in lane_params[2:]]
+        self.assertEqual(left, {0: b'\0\0', 1: b'\0', 2: b'\xff\xa6'})
+        self.assertEqual(right, {0: b'\0\x01', 1: b'\x01', 2: b'\0\0\0\x2d', 3: b'\x03\xe8'})
+        route = {p.id: p.payload for p in frames[-1].parameters()}
+        self.assertEqual((route[16], route[18]), (b'\0\0', b'\x01'))
+
+        for sequence, new_lanes, index, sends_lane in (
+                (2, lanes, b'\0\0', False), (3, lanes[::-1], b'\0\x01', True),
+                (4, None, None, False), (5, lanes, b'\0\x02', True)):
+            with self.subTest(sequence=sequence):
+                self.snapshot['sequence'] = sequence
+                nav['lanes'] = new_lanes
+                frames = self.sender.frames(self.snapshot, self.sub, EXTENDED_MESSAGES)
+                self.assertEqual([f.message_id for f in frames[1:-1]], [LANE] if sends_lane else [])
+                route = {p.id: p.payload for p in frames[-1].parameters()}
+                self.assertEqual(route[13], b'\0\0')
+                self.assertEqual(route.get(16), index)
+                self.assertEqual(route[18], bytes([index is not None]))
+
+    def test_highway_exit_encoding_preserves_legacy_and_gates_lanes(self):
+        self.snapshot['navigation'].update(turn=16, lanes=[{'directions': ['right'], 'active': True}])
+        legacy = self.frames()
+        self.assertEqual([f.message_id for f in legacy], [MANEUVER, ROUTE])
+        self.assertEqual({p.id: p.payload for p in legacy[0].parameters()}[3], bytes([14]))
+        self.sender.reset()
+        extended = self.sender.frames(self.snapshot, self.sub, EXTENDED_MESSAGES)
+        self.assertEqual([f.message_id for f in extended], [MANEUVER, LANE, ROUTE])
+        self.assertEqual({p.id: p.payload for p in extended[0].parameters()}[3], bytes([23]))

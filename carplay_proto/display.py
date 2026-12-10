@@ -210,7 +210,7 @@ class DisplayPipeline:
         print('DISPLAY child started component={} pid={} command={}'.format(name,process.pid,command),flush=True)
         return process
 
-    def start(self,stop=None):
+    def start(self,stop=None,*,display=None):
         # BusyBox pgrep -x matches argv, not the short executable name.
         # Serialize startup too: the compositor socket can appear before the
         # process check and a second compositor truncates the shared framebuffer.
@@ -234,6 +234,9 @@ class DisplayPipeline:
         stop_projected_apps(workers=True)
         if not os.path.exists('/run/display/wayland-0'):
             raise RuntimeError('lipstick display unavailable')
+        if display is not None:
+            from .displaysettings import publish_display
+            publish_display(display)
         _, gid = ensure_runtime_dir()
         if os.path.lexists(self.fifo):
             old = os.lstat(self.fifo)

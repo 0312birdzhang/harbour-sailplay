@@ -13,25 +13,17 @@ def display_modes(display):
     return tuple((width * n // 6 // 2 * 2, height * n // 6 // 2 * 2) for n in (6, 5, 4))
 
 
-def display_safe_insets(display):
-    width, height = int(display['widthPixels']), int(display['heightPixels'])
-    area = None
-    view_areas = display.get('viewAreas')
-    if isinstance(view_areas, (list, tuple)) and view_areas:
-        first = view_areas[0]
-        if isinstance(first, dict):
-            area = first
-    elif isinstance(display.get('safeArea'), dict):
-        area = {'safeArea': display['safeArea']}
-    if area is None:
-        return (0, 0, 0, 0)
+def _area_insets(display, area):
+    if not isinstance(area, dict):
+        return None
     try:
-        base_x = int(area.get('originX', 0))
-        base_y = int(area.get('originY', 0))
+        width, height = int(display['widthPixels']), int(display['heightPixels'])
+        base_x = int(area.get('originXPixels', area.get('originX', 0)))
+        base_y = int(area.get('originYPixels', area.get('originY', 0)))
         safe = area.get('safeArea')
         if isinstance(safe, dict):
-            origin_x = base_x + int(safe.get('originX', 0))
-            origin_y = base_y + int(safe.get('originY', 0))
+            origin_x = base_x + int(safe.get('originXPixels', safe.get('originX', 0)))
+            origin_y = base_y + int(safe.get('originYPixels', safe.get('originY', 0)))
             safe_w = int(safe.get('widthPixels', area.get('widthPixels', width)))
             safe_h = int(safe.get('heightPixels', area.get('heightPixels', height)))
         else:
@@ -39,28 +31,49 @@ def display_safe_insets(display):
             origin_y = base_y
             safe_w = int(area.get('widthPixels', width))
             safe_h = int(area.get('heightPixels', height))
-    except (TypeError, ValueError):
-        return (0, 0, 0, 0)
+    except (KeyError, OverflowError, TypeError, ValueError):
+        return None
     left = max(0, origin_x)
     top = max(0, origin_y)
     right = max(0, width - (origin_x + safe_w))
     bottom = max(0, height - (origin_y + safe_h))
     if width - left - right < 320 or height - top - bottom < 240:
-        return (0, 0, 0, 0)
+        return None
     return (left, top, right, bottom)
 
 
-def publish_display(display, path='/run/sailplay-display.ini'):
+def view_area_insets(display, index):
+    """Return insets for one declared view area, or None for an invalid selection."""
+    areas = display.get('viewAreas')
+    if type(index) is not int or not isinstance(areas, (list, tuple)) or not 0 <= index < len(areas):
+        return None
+    return _area_insets(display, areas[index])
+
+
+def display_safe_insets(display):
+    initial = view_area_insets(display, display.get('initialViewArea', 0))
+    if initial is not None:
+        return initial
+    first = view_area_insets(display, 0)
+    if first is not None:
+        return first
+    if isinstance(display.get('safeArea'), dict):
+        return _area_insets(display, {'safeArea': display['safeArea']}) or (0, 0, 0, 0)
+    return (0, 0, 0, 0)
+
+
+def publish_display(display, path='/run/sailplay-display.ini', *, insets=None):
     modes = display_modes(display)
     maximum = max(1, min(60, int(display.get('maxFPS', 30))))
-    safe_left, safe_top, safe_right, safe_bottom = display_safe_insets(display)
+    if insets is None:
+        insets = display_safe_insets(display)
     fd, temporary = tempfile.mkstemp(prefix='.sailplay-display-', dir=os.path.dirname(path))
     try:
         with os.fdopen(fd, 'w') as stream:
             stream.write(
                 '[Display]\nwidth={}\nheight={}\nmaxFPS={}\n'
                 'safeLeft={}\nsafeTop={}\nsafeRight={}\nsafeBottom={}\n'.format(
-                    *modes[0], maximum, safe_left, safe_top, safe_right, safe_bottom
+                    *modes[0], maximum, *insets
                 )
             )
             os.fchmod(stream.fileno(), 0o644)

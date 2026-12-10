@@ -457,6 +457,15 @@ def main():
                                  'osBuildVersion':os_build,'sourceVersion':'566.25.21',
                                  'sessionUUID':str(uuid.uuid4()),'timingPort':timing.port,
                                  'statsCollectionEnabled':False}
+                        if status == 200:
+                            try:
+                                public_info = plistlib.loads(body)
+                            except (plistlib.InvalidFileException, ValueError):
+                                public_info = None
+                            if isinstance(public_info, dict):
+                                features = public_info.get('extendedFeatures')
+                                if isinstance(features, list) and 'viewAreas' in features:
+                                    setup['features'] = ['viewAreas']
                         stage = 'initial-setup'
                         setup_started = time.monotonic()
                         print('Encrypted initial SETUP request={}'.format(json.dumps({

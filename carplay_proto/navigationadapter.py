@@ -30,6 +30,9 @@ def organicmaps_snapshot(snapshot):
                       remainingSeconds=min(raw['remainingSeconds'], (1 << 64) - 1),
                       currentRoad=raw['currentRoad'], nextRoad=raw['nextRoad'], destination=raw['destination'],
                       speedMps=raw.get('speedMps', -1.0), speedLimitMps=raw.get('speedLimitMps', -1.0))
+        lanes = raw.get('lanes')
+        if isinstance(lanes, list) and len(lanes) <= 12:
+            values['lanes'] = lanes
     return dict(providerId='organicmaps-legacy',
                 instanceId='{}:{}'.format(snapshot['pid'], snapshot['startTicks']),
                 sequence=snapshot['sequence'],
