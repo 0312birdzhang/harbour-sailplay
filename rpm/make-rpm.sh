@@ -43,6 +43,7 @@ cp "$REPO/display-source/carui/CarSettingsPanel.qml" "$STAGE/display-source/caru
 cp "$REPO/display-source/carui/AboutPage.qml" "$STAGE/display-source/carui/"
 cp "$REPO/display-source/carui/AppSelectionPage.qml" "$STAGE/display-source/carui/"
 cp "$REPO/display-source/carui/mobile-settings.qml" "$REPO/display-source/carui/harbour-sailplay.png" "$STAGE/display-source/carui/"
+cp "$REPO/display-source/carui/ConnectionGuide.qml" "$REPO/display-source/carui/ProjectionProtocolPicker.qml" "$STAGE/display-source/carui/"
 cp "$REPO/rpm/harbour-sailplay.desktop" "$STAGE/rpm/"
 cp "$REPO/rpm/harbour-sailplay.spec" "$REPO/rpm/sailplay.service" "$STAGE/rpm/"
 if [ -f "$REPO/diagnostics/corolla-accessory-key.json" ]; then

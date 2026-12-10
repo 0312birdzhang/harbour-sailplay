@@ -9,6 +9,11 @@ with application launching, reverse touch input, music playback controls and a
 map/weather/music dashboard. The Sailplay phone app manages the service, car
 connection, visible applications and display settings.
 
+The phone app opens the connection guide on first use when projection is idle.
+After the disclaimer, the guide walks through car setup, Bluetooth pairing,
+Wi-Fi and starting a projection connection. You can finish the guide as soon as
+you tap Connect and reopen it from the main page’s pull-down menu.
+
 ## Screenshots
 
 | Dashboard | Home |

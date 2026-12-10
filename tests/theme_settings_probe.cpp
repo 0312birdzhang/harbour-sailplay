@@ -128,6 +128,7 @@ static void verifySettingsUi()
     const QString config = SailplayThemeSettings::configPath();
     writeFile(config, "[General]\nFollowAmbience=true\nDayStart=08:20\nNightStart=20:30\n");
     CarUiController controller(nullptr, false);
+    require(controller.completeConnectionGuide(), "could not seed completed connection guide");
     std::unique_ptr<QQuickView> view(SailfishApp::createView());
     view->setResizeMode(QQuickView::SizeRootObjectToView);
     view->resize(720, 1280);

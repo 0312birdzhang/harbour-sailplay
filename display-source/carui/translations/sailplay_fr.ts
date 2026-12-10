@@ -2,6 +2,28 @@
 <TS version="2.1" language="fr" sourcelanguage="en">
   <context>
     <name>Sailplay</name>
+    <message><source>Connection guide</source><translation>Assistant de connexion</translation></message>
+    <message><source>Step %1 of %2</source><translation>Étape %1 sur %2</translation></message>
+    <message><source>Disclaimer</source><translation>Avertissement</translation></message>
+    <message><source>Apple CarPlay is a trademark of Apple Inc. Android Auto is a trademark of Google LLC.</source><translation>Apple CarPlay est une marque d’Apple Inc. Android Auto est une marque de Google LLC.</translation></message>
+    <message><source>Sailplay is an independent project provided as is. Compatibility and stability vary by phone and car.</source><translation>Sailplay est un projet indépendant fourni en l’état. La compatibilité et la stabilité dépendent du téléphone et du véhicule.</translation></message>
+    <message><source>Set up and troubleshoot projection only while parked. While driving, keep your attention on the road and follow local traffic laws.</source><translation>Configurez ou dépannez la projection uniquement lorsque le véhicule est stationné. En conduisant, restez attentif à la route et respectez le code de la route local.</translation></message>
+    <message><source>Prepare your car</source><translation>Préparer le véhicule</translation></message>
+    <message><source>Enable wireless CarPlay or wireless Android Auto on the car display and open its menu for adding a phone. Choose the projection protocol below.</source><translation>Activez CarPlay ou Android Auto sans fil sur l’écran du véhicule, puis ouvrez le menu d’ajout d’un téléphone. Choisissez le protocole de projection ci-dessous.</translation></message>
+    <message><source>Pair with your car</source><translation>Associer le véhicule</translation></message>
+    <message><source>Turn on Bluetooth on both devices and pair the phone with the car. Confirm that the pairing codes match. If the car is already paired, keep Bluetooth on and continue.</source><translation>Activez le Bluetooth sur les deux appareils et associez le téléphone au véhicule. Vérifiez que les codes d’association correspondent. Si le véhicule est déjà associé, laissez le Bluetooth activé et continuez.</translation></message>
+    <message><source>Open Bluetooth settings</source><translation>Paramètres Bluetooth</translation></message>
+    <message><source>Turn on Wi-Fi</source><translation>Activer le Wi-Fi</translation></message>
+    <message><source>Enable Wi-Fi on the phone and keep Bluetooth on. Sailplay receives the network details over Bluetooth and joins the car’s Wi-Fi automatically.</source><translation>Activez le Wi-Fi sur le téléphone et laissez le Bluetooth activé. Sailplay reçoit les paramètres réseau par Bluetooth et se connecte automatiquement au Wi-Fi du véhicule.</translation></message>
+    <message><source>Open Wi-Fi settings</source><translation>Paramètres Wi-Fi</translation></message>
+    <message><source>Could not open system settings. Open the settings page manually to continue.</source><translation>Impossible d’ouvrir les paramètres système. Ouvrez manuellement la page correspondante pour continuer.</translation></message>
+    <message><source>Connect to the car</source><translation>Se connecter au véhicule</translation></message>
+    <message><source>Tap Connect to start the connection and enable Finish. Select this phone on the car display if prompted.</source><translation>Appuyez sur « Connexion » pour lancer la connexion. Vous pouvez alors appuyer sur « Terminer ». Si le véhicule le demande, sélectionnez ce téléphone sur son écran.</translation></message>
+    <message><source>Connect</source><translation>Connexion</translation></message>
+    <message><source>Skip for now</source><translation>Passer pour l’instant</translation></message>
+    <message><source>Agree and continue</source><translation>Accepter et continuer</translation></message>
+    <message><source>Continue</source><translation>Continuer</translation></message>
+    <message><source>Finish</source><translation>Terminer</translation></message>
     <message><source>Dashboard weather</source><translation>Météo du tableau de bord</translation></message>
     <message><source>Could not save weather selection</source><translation>Impossible d’enregistrer le choix météo</translation></message>
     <message><source>Choose a saved Weather location. Add locations in the Weather app; Sailplay uses their cached conditions.</source><translation>Choisissez un lieu enregistré dans Météo. Ajoutez des lieux dans l’application Météo ; Sailplay utilise les conditions en cache.</translation></message>

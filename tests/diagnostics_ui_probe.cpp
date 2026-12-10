@@ -59,6 +59,7 @@ static void verifyDiagnosticTranslations()
 
 static QQuickItem *openAbout(QQuickView *view, CarUiController *controller)
 {
+    require(controller->completeConnectionGuide(), "could not seed completed connection guide");
     view->setResizeMode(QQuickView::SizeRootObjectToView);
     view->resize(720, 1280);
     QObject::connect(view, &QQuickWindow::sceneGraphError, view,

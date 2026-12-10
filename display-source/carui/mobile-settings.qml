@@ -31,6 +31,12 @@ ApplicationWindow {
                                                       : qsTranslate("Sailplay", "Waiting for car")
     }
     allowedOrientations: Orientation.All
+    Component {
+        id: connectionGuide
+        ConnectionGuide {
+            projectionStatusText: app.projectionStateText()
+        }
+    }
     cover: Component {
         CoverBackground {
             id: coverPage
@@ -112,6 +118,27 @@ ApplicationWindow {
         Page {
             id: page
             allowedOrientations: Orientation.All
+            property bool initialGuideHandled: false
+
+            function openConnectionGuide() {
+                initialGuideDelay.stop()
+                pageStack.push(connectionGuide)
+            }
+
+            onStatusChanged: {
+                if (status !== PageStatus.Active || initialGuideHandled) return
+                initialGuideHandled = true
+                if (!carController.connectionGuideCompleted()) initialGuideDelay.start()
+            }
+
+            Timer {
+                id: initialGuideDelay
+                interval: 1
+                onTriggered: {
+                    if (page.status === PageStatus.Active && carController.projectionConnectionState === "idle")
+                        page.openConnectionGuide()
+                }
+            }
 
             SilicaFlickable {
                 anchors.fill: parent
@@ -128,6 +155,11 @@ ApplicationWindow {
                         text: qsTranslate("Sailplay", "About")
                         onClicked: pageStack.push(Qt.resolvedUrl("AboutPage.qml"))
                     }
+                    MenuItem {
+                        objectName: "connectionGuideMenuItem"
+                        text: qsTranslate("Sailplay", "Connection guide")
+                        onClicked: page.openConnectionGuide()
+                    }
                 }
                 Column {
                     id: content
@@ -142,16 +174,7 @@ ApplicationWindow {
                         enabled: !carController.serviceBusy
                         onClicked: carController.setServiceRunning(!checked)
                     }
-                    ComboBox {
-                        label: qsTranslate("Sailplay", "Projection protocol")
-                        currentIndex: carController.projectionProtocolIndex
-                        enabled: !carController.serviceBusy
-                        menu: ContextMenu {
-                            MenuItem { text: qsTranslate("Sailplay", "Automatic"); onClicked: carController.setProjectionProtocol(0) }
-                            MenuItem { text: "CarPlay"; onClicked: carController.setProjectionProtocol(1) }
-                            MenuItem { text: "Android Auto"; onClicked: carController.setProjectionProtocol(2) }
-                        }
-                    }
+                    ProjectionProtocolPicker {}
                     Label {
                         x: Theme.horizontalPageMargin
                         width: parent.width - 2 * Theme.horizontalPageMargin

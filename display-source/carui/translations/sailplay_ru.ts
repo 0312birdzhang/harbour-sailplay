@@ -2,6 +2,28 @@
 <TS version="2.1" language="ru" sourcelanguage="en">
   <context>
     <name>Sailplay</name>
+    <message><source>Connection guide</source><translation>Мастер подключения</translation></message>
+    <message><source>Step %1 of %2</source><translation>Шаг %1 из %2</translation></message>
+    <message><source>Disclaimer</source><translation>Отказ от ответственности</translation></message>
+    <message><source>Apple CarPlay is a trademark of Apple Inc. Android Auto is a trademark of Google LLC.</source><translation>Apple CarPlay является товарным знаком Apple Inc. Android Auto является товарным знаком Google LLC.</translation></message>
+    <message><source>Sailplay is an independent project provided as is. Compatibility and stability vary by phone and car.</source><translation>Sailplay — независимый проект, предоставляемый «как есть». Совместимость и стабильность зависят от телефона и автомобиля.</translation></message>
+    <message><source>Set up and troubleshoot projection only while parked. While driving, keep your attention on the road and follow local traffic laws.</source><translation>Настраивайте проекцию и устраняйте неполадки только на стоянке. За рулём следите за дорогой и соблюдайте местные правила дорожного движения.</translation></message>
+    <message><source>Prepare your car</source><translation>Подготовьте автомобиль</translation></message>
+    <message><source>Enable wireless CarPlay or wireless Android Auto on the car display and open its menu for adding a phone. Choose the projection protocol below.</source><translation>Включите беспроводной режим CarPlay или Android Auto на экране автомобиля и откройте меню добавления телефона. Выберите протокол проекции ниже.</translation></message>
+    <message><source>Pair with your car</source><translation>Сопрягите телефон с автомобилем</translation></message>
+    <message><source>Turn on Bluetooth on both devices and pair the phone with the car. Confirm that the pairing codes match. If the car is already paired, keep Bluetooth on and continue.</source><translation>Включите Bluetooth на обоих устройствах и выполните сопряжение телефона с автомобилем. Убедитесь, что коды сопряжения совпадают. Если сопряжение уже выполнено, оставьте Bluetooth включённым и продолжайте.</translation></message>
+    <message><source>Open Bluetooth settings</source><translation>Настройки Bluetooth</translation></message>
+    <message><source>Turn on Wi-Fi</source><translation>Включите Wi-Fi</translation></message>
+    <message><source>Enable Wi-Fi on the phone and keep Bluetooth on. Sailplay receives the network details over Bluetooth and joins the car’s Wi-Fi automatically.</source><translation>Включите Wi-Fi на телефоне и оставьте Bluetooth включённым. Sailplay получит параметры сети по Bluetooth и автоматически подключится к Wi-Fi автомобиля.</translation></message>
+    <message><source>Open Wi-Fi settings</source><translation>Настройки Wi-Fi</translation></message>
+    <message><source>Could not open system settings. Open the settings page manually to continue.</source><translation>Не удалось открыть системные настройки. Откройте нужную страницу настроек вручную, чтобы продолжить.</translation></message>
+    <message><source>Connect to the car</source><translation>Подключитесь к автомобилю</translation></message>
+    <message><source>Tap Connect to start the connection and enable Finish. Select this phone on the car display if prompted.</source><translation>Нажмите «Подключиться», чтобы запустить подключение. После этого станет доступна кнопка «Готово». При необходимости выберите этот телефон на экране автомобиля.</translation></message>
+    <message><source>Connect</source><translation>Подключиться</translation></message>
+    <message><source>Skip for now</source><translation>Пропустить</translation></message>
+    <message><source>Agree and continue</source><translation>Принять и продолжить</translation></message>
+    <message><source>Continue</source><translation>Продолжить</translation></message>
+    <message><source>Finish</source><translation>Готово</translation></message>
     <message><source>Dashboard weather</source><translation>Погода на главном экране</translation></message>
     <message><source>Could not save weather selection</source><translation>Не удалось сохранить выбор погоды</translation></message>
     <message><source>Choose a saved Weather location. Add locations in the Weather app; Sailplay uses their cached conditions.</source><translation>Выберите сохранённое место в приложении «Погода». Добавляйте места в этом приложении; Sailplay использует сохранённые погодные данные.</translation></message>

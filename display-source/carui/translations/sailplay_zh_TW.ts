@@ -2,6 +2,28 @@
 <TS version="2.1" language="zh_TW" sourcelanguage="en">
   <context>
     <name>Sailplay</name>
+    <message><source>Connection guide</source><translation>連線精靈</translation></message>
+    <message><source>Step %1 of %2</source><translation>第 %1 步，共 %2 步</translation></message>
+    <message><source>Disclaimer</source><translation>免責聲明</translation></message>
+    <message><source>Apple CarPlay is a trademark of Apple Inc. Android Auto is a trademark of Google LLC.</source><translation>Apple CarPlay 是 Apple Inc. 的商標。Android Auto 是 Google LLC 的商標。</translation></message>
+    <message><source>Sailplay is an independent project provided as is. Compatibility and stability vary by phone and car.</source><translation>Sailplay 是獨立專案，以現狀提供。相容性與穩定性會因手機和車載主機而異。</translation></message>
+    <message><source>Set up and troubleshoot projection only while parked. While driving, keep your attention on the road and follow local traffic laws.</source><translation>請在車輛停妥後設定投影或排除故障。行車時請專心駕駛並遵守當地交通法規。</translation></message>
+    <message><source>Prepare your car</source><translation>準備車載主機</translation></message>
+    <message><source>Enable wireless CarPlay or wireless Android Auto on the car display and open its menu for adding a phone. Choose the projection protocol below.</source><translation>在車載主機上啟用無線 CarPlay 或無線 Android Auto，並開啟新增手機的選單。接著在下方選擇投影通訊協定。</translation></message>
+    <message><source>Pair with your car</source><translation>與車載主機配對</translation></message>
+    <message><source>Turn on Bluetooth on both devices and pair the phone with the car. Confirm that the pairing codes match. If the car is already paired, keep Bluetooth on and continue.</source><translation>開啟手機與車載主機的藍牙功能，將兩台裝置配對，並確認兩端的配對碼相同。已配對時，保持藍牙開啟即可繼續。</translation></message>
+    <message><source>Open Bluetooth settings</source><translation>開啟藍牙設定</translation></message>
+    <message><source>Turn on Wi-Fi</source><translation>開啟 Wi-Fi</translation></message>
+    <message><source>Enable Wi-Fi on the phone and keep Bluetooth on. Sailplay receives the network details over Bluetooth and joins the car’s Wi-Fi automatically.</source><translation>開啟手機的 Wi-Fi，並保持藍牙開啟。Sailplay 會透過藍牙取得網路資訊，自動連線至車載主機的 Wi-Fi。</translation></message>
+    <message><source>Open Wi-Fi settings</source><translation>開啟 Wi-Fi 設定</translation></message>
+    <message><source>Could not open system settings. Open the settings page manually to continue.</source><translation>無法開啟系統設定。請手動開啟對應的設定頁面後繼續。</translation></message>
+    <message><source>Connect to the car</source><translation>連線至車載主機</translation></message>
+    <message><source>Tap Connect to start the connection and enable Finish. Select this phone on the car display if prompted.</source><translation>點選「連線」啟動投影後，即可點選「完成」。若車載主機要求選擇裝置，請選擇這部手機。</translation></message>
+    <message><source>Connect</source><translation>連線</translation></message>
+    <message><source>Skip for now</source><translation>暫不設定</translation></message>
+    <message><source>Agree and continue</source><translation>同意並繼續</translation></message>
+    <message><source>Continue</source><translation>繼續</translation></message>
+    <message><source>Finish</source><translation>完成</translation></message>
     <message><source>Dashboard weather</source><translation>主畫面天氣</translation></message>
     <message><source>Could not save weather selection</source><translation>無法儲存天氣選項</translation></message>
     <message><source>Choose a saved Weather location. Add locations in the Weather app; Sailplay uses their cached conditions.</source><translation>選擇天氣應用程式中已儲存的地點。請在天氣應用程式中新增地點，Sailplay 會顯示快取的天氣。</translation></message>

@@ -861,6 +861,16 @@ public:
     static QString uiStatePath() {
         return QDir::homePath() + QStringLiteral("/.config/sailplay/ui-state.ini");
     }
+    Q_INVOKABLE bool connectionGuideCompleted() const {
+        QSettings state(uiStatePath(), QSettings::IniFormat);
+        return state.value(QStringLiteral("ConnectionGuideCompleted"), false).toBool();
+    }
+    Q_INVOKABLE bool completeConnectionGuide() {
+        QSettings state(uiStatePath(), QSettings::IniFormat);
+        state.setValue(QStringLiteral("ConnectionGuideCompleted"), true);
+        state.sync();
+        return state.status() == QSettings::NoError;
+    }
     bool showMusicLyrics() const { return m_showMusicLyrics; }
     Q_INVOKABLE bool setShowMusicLyrics(bool show) {
         QSettings settings(musicSettingsPath(), QSettings::IniFormat);
@@ -1465,6 +1475,24 @@ public:
         controlService(QStringLiteral("StartUnit"), QStringLiteral("sailplay-reconnect.service"));
     }
 
+    Q_INVOKABLE void openConnectionSettings(bool bluetooth)
+    {
+        QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("com.jolla.settings"),
+            QStringLiteral("/com/jolla/settings/ui"), QStringLiteral("com.jolla.settings.ui"),
+            QStringLiteral("showPage"));
+        call << (bluetooth ? QStringLiteral("system_settings/connectivity/bluetooth")
+                           : QStringLiteral("system_settings/connectivity/wlan"));
+        auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher]() {
+            const QDBusMessage reply = watcher->reply();
+            if (reply.type() == QDBusMessage::ErrorMessage) {
+                qWarning() << "Could not open connection settings:" << reply.errorMessage();
+                emit connectionSettingsOpenFailed();
+            }
+            watcher->deleteLater();
+        });
+    }
+
     void controlService(const QString &method, const QString &unit = QStringLiteral("sailplay.service"))
     {
         if (m_serviceBusy) return;
@@ -1708,6 +1736,7 @@ signals:
     void artworkAvailable(const QString &key, const QUrl &localUrl);
     void projectionSettingsChanged();
     void projectionProtocolChanged();
+    void connectionSettingsOpenFailed();
     void tilesChanged();
     void rowsChanged();
     void dockChanged();
