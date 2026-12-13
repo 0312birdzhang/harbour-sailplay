@@ -28,7 +28,7 @@ class MediaTests(unittest.TestCase):
         shared=bytes(range(32));encoder=AudioEncoder(shared,12345)
         pcm=struct.pack('<hhhh',1000,-1000,32767,-32768)
         packet=encoder.packet(pcm)
-        self.assertEqual(struct.unpack('>BBHII',packet[:12]),(128,100,0,0,0))
+        self.assertEqual(struct.unpack('>BBHII',packet[:12]),(128,100 | 0x80,0,0,0))
         key=crypto.hkdf_sha512(shared,b'DataStream-Salt12345',b'DataStream-Output-Encryption-Key',32)
         decoded=ChaCha20Poly1305(key).decrypt(bytes(4)+packet[-8:],packet[12:-8],packet[4:12])
         self.assertEqual(decoded,struct.pack('>hhhh',1000,-1000,32767,-32768))

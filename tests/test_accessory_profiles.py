@@ -185,7 +185,7 @@ def test_iap2_wire_challenge_and_success_require_verified_proof(tmp_path, family
         syn = receive()
         car.sendall(encode(Packet(ACK, 0x20, syn.sequence, 0, None)))
         ident = receive()
-        received = [0x4e0c, 0x4e09, 0x4e0e, 0x4e0d, 0xea00, 0xea01]
+        received = [0x4e0c, 0x4e09, 0x4e0e, 0x4e0d, 0xea00, 0xea01, 0x5001, 0x5201, 0x5202, 0xae01]
         if wifi_request:
             received.append(0x5702)
         identification = encode_param(7, struct.pack('>' + 'H' * len(received), *received))
@@ -223,7 +223,7 @@ def test_iap2_wire_challenge_and_success_require_verified_proof(tmp_path, family
             launch = Frame(0xea02, encode_param(0, b'com.psa.mypeugeot\x00'))
             car.sendall(encode(Packet(ACK, 0x24, success.sequence, 10, launch.encoded())))
             assert receive().acknowledgement == 0x24
-            expected = ([0x5702] if wifi_request else []) + [0x4e0c, 0x4e09, 0x4e0e, 0x4e0d]
+            expected = ([0x5702] if wifi_request else []) + [0x4e0c, 0x4e0a, 0x4e0b, 0x4e09, 0x4e0e, 0x4e0d]
             for message_id in expected:
                 packet = receive()
                 assert Framer().offer(packet.payload)[0].message_id == message_id

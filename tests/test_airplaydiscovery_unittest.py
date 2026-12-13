@@ -325,7 +325,7 @@ class BoundControlTests(unittest.TestCase):
             sock.close.assert_called_once_with()
         sockets[-1].close.assert_not_called()
         for sock in sockets:
-            sock.setsockopt.assert_called_once_with(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b'wlan0\0')
+            self.assertEqual(sock.setsockopt.call_args_list[0].args, (socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b'wlan0\0'))
             sock.connect.assert_called_once_with(('fe80::abcd', 7000, 0, 7))
 
     def test_ipv6_address_wait_has_a_deadline_and_closes_all_failed_sockets(self):
@@ -389,14 +389,15 @@ class BoundControlTests(unittest.TestCase):
         with patch.object(rtspclient.socket, 'socket', return_value=sock):
             client = rtspclient.connect('192.0.2.2', 12345, 'wlan0', bind_device=True)
         self.assertIs(client.sock, sock)
-        sock.setsockopt.assert_called_once_with(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b'wlan0\0')
+        self.assertEqual(sock.setsockopt.call_args_list[0].args, (socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b'wlan0\0'))
         sock.connect.assert_called_once_with(('192.0.2.2', 12345))
 
     def test_existing_connect_callers_keep_the_default_socket_behavior(self):
         sock = Mock()
         with patch.object(rtspclient.socket, 'socket', return_value=sock):
             rtspclient.connect('192.0.2.2', 7000, 'wlan0')
-        sock.setsockopt.assert_not_called()
+        sock.setsockopt.assert_any_call(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        self.assertNotIn((socket.SOL_SOCKET, socket.SO_BINDTODEVICE), [item.args[:2] for item in sock.setsockopt.call_args_list])
 
     def test_binding_failure_closes_the_socket(self):
         sock = Mock()

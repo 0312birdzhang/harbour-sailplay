@@ -115,7 +115,8 @@ class NotificationTests(unittest.TestCase):
         self.assertIsNone(probe_module.initial_update(Frame(0x4154, b''), set()))
 
     def test_only_messages_the_accessory_receives(self):
-        frames = probe_module.device_notifications('Phone', 'AA:BB:CC:DD:EE:FF', {0x4e09, 0x4e0d})
+        frames = probe_module.device_notifications('Phone', 'AA:BB:CC:DD:EE:FF',
+                                                   {0x4e09, 0x4e0d, 0x5001, 0x5201, 0x5202, 0x5702, 0xae01})
         self.assertEqual([f.message_id for f in frames], [0x4e09, 0x4e0d])
         self.assertEqual(frames[0].parameters()[0].payload, b'Phone\x00')
 
@@ -205,12 +206,12 @@ class AirPlayLinkTests(unittest.TestCase):
                     tunnel.feed(encode(Packet(ACK, 0x43, succeeded.sequence, 0, None)))
                     # Then the device updates an iPhone sends, in order...
                     notified = []
-                    for _ in range(6):
+                    for _ in range(7):
                         packet = receive()
                         frame = frame_of(packet)
                         notified.append(frame.message_id)
                         tunnel.feed(encode(Packet(ACK, 0x43, packet.sequence, 0, None)))
-                    self.assertEqual(notified, [0x4e0c, 0x4e09, 0x4e0e, 0x4e0a, 0x4e0d, 0x5702])
+                    self.assertEqual(notified, [0x4e0c, 0x4e09, 0x4e0e, 0x4e0a, 0x4e0b, 0x4e0d, 0x5702])
                     # The head unit answers with its Wi-Fi configuration; no
                     # second handover is started from the AirPlay link.
                     tunnel.feed(encode(Packet(ACK, 0x44, packet.sequence, 10, Frame(

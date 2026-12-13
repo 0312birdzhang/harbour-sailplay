@@ -2,6 +2,10 @@
 <TS version="2.1" language="ru" sourcelanguage="en">
   <context>
     <name>Sailplay</name>
+    <message>
+      <source>Reset audio stream</source>
+      <translation>Сбросить аудиопоток</translation>
+    </message>
     <message><source>Connection guide</source><translation>Мастер подключения</translation></message>
     <message><source>Step %1 of %2</source><translation>Шаг %1 из %2</translation></message>
     <message><source>Disclaimer</source><translation>Отказ от ответственности</translation></message>

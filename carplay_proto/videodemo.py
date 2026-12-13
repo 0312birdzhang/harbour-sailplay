@@ -648,6 +648,7 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
     video = None
     feedback = None
     ended_audio = None
+    audio_prep_thread = None
     call_audio = None
     mobile_data = None
     commands = None
@@ -877,6 +878,9 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
         raise
     finally:
         checkpoint('teardown-start')
+        if audio_prep_thread is not None and audio_prep_thread.is_alive():
+            audio.stop.set()
+            audio_prep_thread.join()
         close_session_resources((
             ('vehicle_theme', vehicle_theme),
             ('iap_tunnel', iap_tunnel),

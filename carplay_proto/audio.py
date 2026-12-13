@@ -334,6 +334,7 @@ class AudioSender:
         print('Audio preparation started codec={} warmupSeconds={} timeoutSeconds={}'.format(
             'AAC-LC' if self.aac else 'PCM',warmup,timeout),flush=True)
         avoid_diplay_audio_loop(self.receiver_info)
+        if self.stop.is_set():return
         from .runtime_logging import ProcessOutput
         self.process=subprocess.Popen(['su','defaultuser','-s','/bin/sh','-c',
           'exec env XDG_RUNTIME_DIR=/run/user/100000 python3 /opt/sailplay/scripts/pulse-capture.py'],
@@ -344,13 +345,14 @@ class AudioSender:
         if self.aac:
             from .aac import AacCapture
             self.aac_capture=AacCapture(self.process.stdout,self.stop,lambda:self.gain,sample_rate=self.sample_rate)
-            while True:
+            while not self.stop.is_set():
                 self.initial_aac=self.aac_capture.reader.frame(max(.1,timeout-(time.monotonic()-started)))
                 if time.monotonic()-started>=warmup:break
+            if self.stop.is_set():return
             print('AAC capture/encoder ready elapsedMs={:.1f} bytes={}'.format((time.monotonic()-started)*1000,len(self.initial_aac)),flush=True)
             return
         self.initial_pcm=b''
-        while True:
+        while not self.stop.is_set():
             now=time.monotonic()
             remaining=timeout-(now-started)
             if remaining<=0:raise TimeoutError('audio capture did not become ready')

@@ -2,6 +2,10 @@
 <TS version="2.1" language="de" sourcelanguage="en">
   <context>
     <name>Sailplay</name>
+    <message>
+      <source>Reset audio stream</source>
+      <translation>Audiostream zurücksetzen</translation>
+    </message>
     <message><source>Connection guide</source><translation>Verbindungsassistent</translation></message>
     <message><source>Step %1 of %2</source><translation>Schritt %1 von %2</translation></message>
     <message><source>Disclaimer</source><translation>Haftungsausschluss</translation></message>

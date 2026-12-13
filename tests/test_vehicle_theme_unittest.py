@@ -114,9 +114,15 @@ class VehicleThemeTests(unittest.TestCase):
              patch('carplay_proto.displaysettings.publish_display'), \
              patch('carplay_proto.displaysettings.load_settings', return_value=(1920, 720, 30)), \
              patch('carplay_proto.videodemo.DemoEvents', side_effect=event_connected), \
+             patch('carplay_proto.videodemo.UiCommands'), \
+             patch('carplay_proto.audio.AudioSender'), \
+             patch('carplay_proto.callaudio.CallAudioRouter'), \
+             patch('carplay_proto.mobiledata.MobileDataKeeper'), \
+             patch('carplay_proto.display.DisplayPipeline') as pipeline, \
              patch('carplay_proto.mediakeys.MediaKeys'), \
              patch('carplay_proto.touch.TouchInput'), \
              patch('carplay_proto.projectionpower.ProjectionPower'):
+            pipeline.return_value.frames.return_value = iter([(0, [b'frame'])])
             with self.assertRaisesRegex(RuntimeError, 'stop after event callback'):
                 run_demo(client, 'receiver', None, bytes(32), {'eventPort': 1}, info, live=True)
         self.assertFalse(self.path.exists())

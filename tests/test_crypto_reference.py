@@ -128,7 +128,7 @@ def test_mac_bits_constant():
     assert crypto.MAC_BITS == 128 == crypto.TAG_BYTES * 8
 
 
-@pytest.mark.parametrize("size", [0, 1, 5, 16, 64, 100, 0x4000])
+@pytest.mark.parametrize("size", [0, 1, 5, 16, 64, 100, 1422, 0x4000])
 def test_control_frame_agrees_with_reference_aead(size):
     """One control frame built this way and the same frame built by the
     reference library are byte identical, so the length header is really the
@@ -142,6 +142,8 @@ def test_control_frame_agrees_with_reference_aead(size):
     assert cipher.decrypt(sealed) == \
         controlcipher.Decrypted(plaintext, b"")
     assert cipher.write_counter == 0
+    if size > 1422:
+        return
 
     ours = controlcipher.ControlCipher(WRITE_KEY, WRITE_KEY).encrypt(plaintext)
     assert ours == sealed
@@ -149,16 +151,18 @@ def test_control_frame_agrees_with_reference_aead(size):
         plaintext
 
 
-def test_control_fragment_counters_agree_with_reference_aead():
-    plaintext = bytes((i * 3) & 0xff for i in range(0x4001))
+@pytest.mark.parametrize('size', [1423, 0x4000, 0x4001])
+def test_control_fragment_counters_agree_with_reference_aead(size):
+    plaintext = bytes((i * 3) & 0xff for i in range(size))
     sealed = controlcipher.ControlCipher(WRITE_KEY, WRITE_KEY).encrypt(plaintext)
     reference = ChaCha20Poly1305(WRITE_KEY)
 
     recovered = b""
     offset = 0
-    for counter in (0, 1):
+    for counter in range((size + 1421) // 1422):
         header = sealed[offset:offset + 2]
         length = struct.unpack("<H", header)[0]
+        assert length == min(1422, size - len(recovered))
         recovered += reference.decrypt(
             crypto.nonce64(counter),
             sealed[offset + 2:offset + 2 + length + crypto.TAG_BYTES],

@@ -6,6 +6,36 @@ from carplay_proto import crypto
 
 
 class VideoDemoTests(unittest.TestCase):
+    def test_display_failure_cancels_audio_before_close(self):
+        import threading
+        from carplay_proto.videodemo import run_demo
+        started = threading.Event()
+        stopped = threading.Event()
+        order = []
+
+        def prepare():
+            started.set()
+            if stopped.wait(2):
+                order.append('cancelled')
+
+        def fail(**kwargs):
+            self.assertTrue(started.wait(2))
+            raise RuntimeError('display failed')
+
+        with patch('carplay_proto.videodemo.UiCommands'), \
+             patch('carplay_proto.mediakeys.MediaKeys'), patch('carplay_proto.touch.TouchInput'), \
+             patch('carplay_proto.projectionpower.ProjectionPower'), patch('carplay_proto.vehicletheme.VehicleTheme'), \
+             patch('carplay_proto.callaudio.CallAudioRouter'), patch('carplay_proto.mobiledata.MobileDataKeeper'), \
+             patch('carplay_proto.display.DisplayPipeline') as pipeline, patch('carplay_proto.audio.AudioSender') as audio:
+            audio.return_value.stop = stopped
+            audio.return_value.prepare.side_effect = prepare
+            audio.return_value.close.side_effect = lambda: order.append('close')
+            pipeline.return_value.start.side_effect = fail
+            info = {'displays': [{'widthPixels': 1920, 'heightPixels': 720, 'uuid': 'display'}]}
+            with self.assertRaisesRegex(RuntimeError, 'display failed'):
+                run_demo(Mock(), 'receiver', None, bytes(32), {'eventPort': 1}, info, live=True)
+        self.assertEqual(order, ['cancelled', 'close'])
+
     def test_only_marelli_carline_units_get_the_call_workarounds(self):
         from carplay_proto.videodemo import marelli_carline
         self.assertTrue(marelli_carline({'model':'Fiat CARLINE_13'}))

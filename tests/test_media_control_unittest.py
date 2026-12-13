@@ -111,12 +111,12 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(control.control(bus,'ResumePreferred',interface,('org.mpris.MediaPlayer2.missing','missing')),'no eligible player')
     def test_toyota_array_selector_next_previous(self):
         layout=consumer_layout(DESCRIPTOR)
-        self.assertEqual(pressed_usages(layout,b'\x03'),{0xb5})
-        self.assertEqual(pressed_usages(layout,b'\x04'),{0xb6})
+        self.assertEqual(pressed_usages(layout,b'\x03'),{(12,0xb5)})
+        self.assertEqual(pressed_usages(layout,b'\x04'),{(12,0xb6)})
         self.assertEqual(pressed_usages(layout,b'\0'),set())
     def test_variable_media_bits_and_report_id(self):
         layout=consumer_layout(bytes.fromhex('050c85 02 09b5 09b6 7501 9502 8102'.replace(' ','')))
-        self.assertEqual(pressed_usages(layout,b'\x02\x03'),{0xb5,0xb6})
+        self.assertEqual(pressed_usages(layout,b'\x02\x03'),{(12,0xb5),(12,0xb6)})
         with self.assertRaises(ValueError):pressed_usages(layout,b'\x02')
     def test_held_key_only_fires_once_and_release_rearms(self):
         m=MediaKeys.__new__(MediaKeys);m.layouts={'2':consumer_layout(DESCRIPTOR)};m.pressed={};m.pending=queue.Queue()

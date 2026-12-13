@@ -3,6 +3,7 @@ import json
 import logging
 import struct
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 
 from .body import Frame
 
@@ -18,7 +19,8 @@ def encode_param(param_id, payload):
 
 
 def _cstr(text):
-    return str(text or '').replace('\x00', '').encode('utf-8')[:250] + b'\x00'
+    data = str(text or '').replace('\x00', '').encode('utf-8')[:250]
+    return data.decode('utf-8', 'ignore').encode('utf-8') + b'\x00'
 
 
 def encode_now_playing(snapshot):
@@ -68,6 +70,30 @@ class NowPlayingSubscription:
 
 
 class NowPlayingFeed:
+    def __init__(self):
+        self.worker = ThreadPoolExecutor(max_workers=1)
+        self.pending = None
+        self.reset()
+
+    def reset(self):
+        self.discard = self.pending is not None
+        self.snapshot = None
+        self.next_poll = 0
+
+    def update(self, now):
+        if self.pending is not None and self.pending.done():
+            if not self.discard:
+                self.snapshot = self.pending.result()
+            self.pending = None
+            self.discard = False
+        if self.pending is None and now >= self.next_poll:
+            self.pending = self.worker.submit(self.poll)
+            self.next_poll = now + 2
+        return self.snapshot
+
+    def close(self):
+        self.worker.shutdown(wait=False)
+
     def poll(self):
         try:
             result = subprocess.run(
@@ -108,7 +134,8 @@ class NowPlayingSender:
         )
         pos = int(snapshot.get('positionMs', 0) or 0)
         if meta == self.last_meta:
-            if meta[0] != 'Playing' or abs(pos - self.last_position_ms) < 5000:
+            threshold = {'Playing': 5000, 'Paused': 1}.get(meta[0])
+            if threshold is None or abs(pos - self.last_position_ms) < threshold:
                 return []
         self.last_meta = meta
         self.last_position_ms = pos

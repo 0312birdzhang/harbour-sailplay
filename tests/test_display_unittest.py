@@ -39,6 +39,8 @@ class DisplayFramesTests(unittest.TestCase):
     def test_projection_shell_uses_the_private_keyboard(self):
         from unittest.mock import Mock
         with patch('carplay_proto.display.os.open', return_value=1), \
+             patch('carplay_proto.display.ensure_runtime_dir', return_value=('/run/sailplay', -1)), \
+             patch('carplay_proto.display.os.path.lexists', return_value=False), \
              patch('carplay_proto.display.fcntl.flock'), \
              patch('carplay_proto.display.subprocess.run', return_value=SimpleNamespace(returncode=1)), \
              patch('carplay_proto.display.projected_apps', return_value={}), \

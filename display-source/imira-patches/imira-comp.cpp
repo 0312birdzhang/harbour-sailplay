@@ -777,11 +777,12 @@ public:
         };
         const double sx = nativeW > 0 ? double(m_width) / double(nativeW) : 1.0;
         const double sy = nativeH > 0 ? double(m_height) / double(nativeH) : 1.0;
+        const double scale = qMin(m_width / (m_height > m_width ? 900.0 : 1920.0), m_height / 720.0);
         const int left = qRound(pick(QStringLiteral("Display/safeLeft")) * sx);
         const int top = qRound(pick(QStringLiteral("Display/safeTop")) * sy);
         const int right = qRound(pick(QStringLiteral("Display/safeRight")) * sx);
         const int bottom = qRound(pick(QStringLiteral("Display/safeBottom")) * sy);
-        if (m_width - left - right - kDockW >= 200 && m_height - top - bottom >= 240) {
+        if (m_width - left - right >= qRound(320 * scale) && m_height - top - bottom >= qRound(240 * scale)) {
             m_safeLeft = left;
             m_safeTop = top;
             m_safeRight = right;

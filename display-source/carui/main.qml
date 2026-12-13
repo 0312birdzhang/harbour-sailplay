@@ -18,17 +18,18 @@ Window {
     property string clockText: Qt.formatDateTime(new Date(), "hh:mm")
     property var status: carController.status
     property var safeInsets: carController.safeAreaInsets
-    property real safeScaleX: (safeInsets.nativeWidth > 0 ? projectionWindow.width / safeInsets.nativeWidth : 1) / scale
-    property real safeScaleY: (safeInsets.nativeHeight > 0 ? projectionWindow.height / safeInsets.nativeHeight : 1) / scale
-    property real rawSafeLeft: Math.max(0, (safeInsets.left || 0) * safeScaleX)
-    property real rawSafeTop: Math.max(0, (safeInsets.top || 0) * safeScaleY)
-    property real rawSafeRight: Math.max(0, (safeInsets.right || 0) * safeScaleX)
-    property real rawSafeBottom: Math.max(0, (safeInsets.bottom || 0) * safeScaleY)
-    property bool safeValid: width - rawSafeLeft - rawSafeRight >= 320 && height - rawSafeTop - rawSafeBottom >= 240
-    property real safeLeft: safeValid ? rawSafeLeft : 0
-    property real safeTop: safeValid ? rawSafeTop : 0
-    property real safeRight: safeValid ? rawSafeRight : 0
-    property real safeBottom: safeValid ? rawSafeBottom : 0
+    property real safeScaleX: safeInsets.nativeWidth > 0 ? projectionWindow.width / safeInsets.nativeWidth : 1
+    property real safeScaleY: safeInsets.nativeHeight > 0 ? projectionWindow.height / safeInsets.nativeHeight : 1
+    property int rawSafeLeft: Math.round(Math.max(0, (safeInsets.left || 0) * safeScaleX))
+    property int rawSafeTop: Math.round(Math.max(0, (safeInsets.top || 0) * safeScaleY))
+    property int rawSafeRight: Math.round(Math.max(0, (safeInsets.right || 0) * safeScaleX))
+    property int rawSafeBottom: Math.round(Math.max(0, (safeInsets.bottom || 0) * safeScaleY))
+    property bool safeValid: projectionWindow.width - rawSafeLeft - rawSafeRight >= Math.round(320 * scale)
+                             && projectionWindow.height - rawSafeTop - rawSafeBottom >= Math.round(240 * scale)
+    property real safeLeft: safeValid ? rawSafeLeft / scale : 0
+    property real safeTop: safeValid ? rawSafeTop / scale : 0
+    property real safeRight: safeValid ? rawSafeRight / scale : 0
+    property real safeBottom: safeValid ? rawSafeBottom / scale : 0
     property var apps: carController.tiles
     property int gridColumns: Math.max(1, Math.min(6, Math.floor((safeArea.width - dock.width - 64) / 350)))
     property int gridRows: Math.max(1, Math.min(4, Math.floor((safeArea.height - 114) / 270)))
