@@ -91,6 +91,26 @@ int main(int argc, char **argv)
     theme.update();
     engine.rootContext()->setContextProperty(QStringLiteral("dayTheme"), theme.dayTheme());
     engine.rootContext()->setContextProperty(QStringLiteral("followAmbience"), theme.followAmbience());
+    const auto computeDisplayScale = []() -> double {
+        QSettings caps(QStringLiteral("/run/sailplay-display.ini"), QSettings::IniFormat);
+        caps.sync();
+        const int w = caps.value(QStringLiteral("Display/width"), 1920).toInt();
+        const int h = caps.value(QStringLiteral("Display/height"), 720).toInt();
+        const int physW = qMax(0, caps.value(QStringLiteral("Display/widthPhysical"), 0).toInt());
+        const int physH = qMax(0, caps.value(QStringLiteral("Display/heightPhysical"), 0).toInt());
+        if (w < 320 || h < 240) return 1.0;
+        const bool portrait = h > w;
+        const bool hasPhys = physW >= 50 && physH >= 50;
+        const double ppi = hasPhys
+            ? qMin(double(w) / (double(physW) / 25.4), double(h) / (double(physH) / 25.4))
+            : 0.0;
+        const double fallback = portrait
+            ? qMin(double(w) / 720.0, double(h) / 960.0)
+            : qMin(double(w) / 960.0, double(h) / 720.0);
+        const double maxLogical = qMin(double(w) / (portrait ? 540.0 : 760.0), double(h) / 440.0);
+        return qMax(0.55, qMin(qMin(hasPhys ? (ppi / 160.0) : fallback, maxLogical), 2.0));
+    };
+    engine.rootContext()->setContextProperty(QStringLiteral("displayScale"), computeDisplayScale());
     QTimer themeTimer;
     QObject::connect(&themeTimer, &QTimer::timeout, &engine, [&]() {
         if (theme.update()) {

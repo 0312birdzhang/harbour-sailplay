@@ -12,8 +12,20 @@ Window {
     CarPalette { id: carPalette }
     id: root
     property bool portrait: projectionWindow.height > projectionWindow.width
+    property real physicalWidthMm: Number(safeInsets.widthPhysical || 0)
+    property real physicalHeightMm: Number(safeInsets.heightPhysical || 0)
+    property bool hasPhysicalSize: physicalWidthMm >= 50 && physicalHeightMm >= 50
+    property real displayPpi: hasPhysicalSize
+                              ? Math.min(projectionWindow.width / (physicalWidthMm / 25.4),
+                                         projectionWindow.height / (physicalHeightMm / 25.4))
+                              : 0
+    property real fallbackScale: portrait
+                                 ? Math.min(projectionWindow.width / 720, projectionWindow.height / 960)
+                                 : Math.min(projectionWindow.width / 960, projectionWindow.height / 720)
+    property real maxLogicalScale: Math.min(projectionWindow.width / (portrait ? 540 : 760),
+                                            projectionWindow.height / 440)
     width: projectionWindow.width / scale; height: projectionWindow.height / scale
-    scale: Math.min(projectionWindow.width / (portrait ? 900 : 1920), projectionWindow.height / 720)
+    scale: Math.max(0.55, Math.min(hasPhysicalSize ? (displayPpi / 160.0) : fallbackScale, maxLogicalScale, 2.0))
     transformOrigin: Item.TopLeft
     property string clockText: Qt.formatDateTime(new Date(), "hh:mm")
     property var status: carController.status

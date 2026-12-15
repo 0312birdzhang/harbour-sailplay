@@ -18,7 +18,9 @@ Window {
     property bool pickingRecipient: false
     property var calls: communicationState.calls || []
     property alias colors: palette
-    readonly property real uiScale: Math.max(0.65, Math.min(width / 1280, height / 720))
+    readonly property real uiScale: typeof displayScale === "number" && displayScale > 0
+                                    ? displayScale
+                                    : Math.max(0.65, Math.min(width / 960, height / 720))
     readonly property real gap: 12 * uiScale
     CarUi.CarPalette {
         id: palette

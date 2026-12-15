@@ -764,6 +764,22 @@ public:
         loadSafeArea();
     }
 
+    double computeUiScale(int width, int height, int physW, int physH) const
+    {
+        const bool portrait = height > width;
+        const bool hasPhys = physW >= 50 && physH >= 50;
+        const double ppi = hasPhys
+            ? qMin(double(width) / (double(physW) / 25.4),
+                   double(height) / (double(physH) / 25.4))
+            : 0.0;
+        const double fallback = portrait
+            ? qMin(double(width) / 720.0, double(height) / 960.0)
+            : qMin(double(width) / 960.0, double(height) / 720.0);
+        const double maxLogical = qMin(double(width) / (portrait ? 540.0 : 760.0),
+                                       double(height) / 440.0);
+        return qMax(0.55, qMin(qMin(hasPhys ? (ppi / 160.0) : fallback, maxLogical), 2.0));
+    }
+
     void loadSafeArea()
     {
         QSettings caps(QStringLiteral("/run/sailplay-display.ini"), QSettings::IniFormat);
@@ -771,18 +787,21 @@ public:
         caps.sync();
         const int nativeW = caps.value(QStringLiteral("Display/width"), 0).toInt();
         const int nativeH = caps.value(QStringLiteral("Display/height"), 0).toInt();
+        const int physW = qMax(0, caps.value(QStringLiteral("Display/widthPhysical"), 0).toInt());
+        const int physH = qMax(0, caps.value(QStringLiteral("Display/heightPhysical"), 0).toInt());
         auto pick = [&](const QString &key) {
             if (user.contains(key)) return qMax(0, user.value(key, 0).toInt());
             return qMax(0, caps.value(key, 0).toInt());
         };
         const double sx = nativeW > 0 ? double(m_width) / double(nativeW) : 1.0;
         const double sy = nativeH > 0 ? double(m_height) / double(nativeH) : 1.0;
-        const double scale = qMin(m_width / (m_height > m_width ? 900.0 : 1920.0), m_height / 720.0);
+        m_uiScale = computeUiScale(m_width, m_height, physW, physH);
+        kDockW = qRound(140.0 * m_uiScale);
         const int left = qRound(pick(QStringLiteral("Display/safeLeft")) * sx);
         const int top = qRound(pick(QStringLiteral("Display/safeTop")) * sy);
         const int right = qRound(pick(QStringLiteral("Display/safeRight")) * sx);
         const int bottom = qRound(pick(QStringLiteral("Display/safeBottom")) * sy);
-        if (m_width - left - right >= qRound(320 * scale) && m_height - top - bottom >= qRound(240 * scale)) {
+        if (m_width - left - right >= qRound(320 * m_uiScale) && m_height - top - bottom >= qRound(240 * m_uiScale)) {
             m_safeLeft = left;
             m_safeTop = top;
             m_safeRight = right;
@@ -1201,7 +1220,7 @@ public:
     {
         const qreal aw = m_contentW;
         const qreal ah = m_contentH;
-        const qreal scale = qMin(m_width / (m_height > m_width ? 900.0 : 1920.0), m_height / 720.0);
+        const qreal scale = m_uiScale;
         const qreal gap = 16 * scale;
         const qreal top = 16.0 * ah / 720.0;
         const qreal mapWidth = (aw - 3 * gap) * 0.65;
@@ -1523,6 +1542,7 @@ private:
 
     // CarLife shell/content state (see contentItemAt / pollCarlifeCmd)
     int kDockW = 140;   // scaled to the selected projection resolution
+    double m_uiScale = 1.0;
     int m_safeLeft = 0, m_safeTop = 0, m_safeRight = 0, m_safeBottom = 0;
     int m_contentW = 0, m_contentH = 0;
     QWaylandSurfaceItem *m_shellItem = nullptr;

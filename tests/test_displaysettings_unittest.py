@@ -4,6 +4,7 @@ import unittest
 from carplay_proto.displaysettings import (
     load_settings,
     display_modes,
+    display_physical_size,
     display_safe_insets,
     publish_display,
     view_area_insets,
@@ -111,3 +112,21 @@ class ProjectionSettingsTests(unittest.TestCase):
             publish_display(display, str(path), insets=view_area_insets(display, 0))
             self.assertIn('safeLeft=0', path.read_text())
             self.assertIn('maxFPS=60', path.read_text())
+
+    def test_physical_dimensions_validated_and_published(self):
+        display = {
+            'widthPixels': 1280,
+            'heightPixels': 720,
+            'widthPhysical': 223,
+            'heightPhysical': 126,
+        }
+        self.assertEqual(display_physical_size(display), (223, 126))
+        self.assertEqual(display_physical_size({'widthPhysical': 0, 'heightPhysical': 126}), (0, 0))
+        self.assertEqual(display_physical_size({'widthPhysical': 10, 'heightPhysical': 126}), (0, 0))
+        self.assertEqual(display_physical_size({'widthPhysical': 'bad', 'heightPhysical': 126}), (0, 0))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'display.ini'
+            publish_display(display, str(path))
+            text = path.read_text()
+            self.assertIn('widthPhysical=223', text)
+            self.assertIn('heightPhysical=126', text)

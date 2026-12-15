@@ -1404,6 +1404,8 @@ public:
         map.insert(QStringLiteral("bottom"), pick(QStringLiteral("Display/safeBottom")));
         map.insert(QStringLiteral("nativeWidth"), nativeW);
         map.insert(QStringLiteral("nativeHeight"), nativeH);
+        map.insert(QStringLiteral("widthPhysical"), qMax(0, caps.value(QStringLiteral("Display/widthPhysical"), 0).toInt()));
+        map.insert(QStringLiteral("heightPhysical"), qMax(0, caps.value(QStringLiteral("Display/heightPhysical"), 0).toInt()));
         return map;
     }
     int projectionFps() const {

@@ -62,18 +62,34 @@ def display_safe_insets(display):
     return (0, 0, 0, 0)
 
 
+def display_physical_size(display):
+    """Return validated physical display dimensions (width_mm, height_mm), or (0, 0)."""
+    if not isinstance(display, dict):
+        return (0, 0)
+    try:
+        width_mm = int(round(float(display.get('widthPhysical', 0))))
+        height_mm = int(round(float(display.get('heightPhysical', 0))))
+    except (OverflowError, TypeError, ValueError):
+        return (0, 0)
+    if not (50 <= width_mm <= 2000 and 50 <= height_mm <= 2000):
+        return (0, 0)
+    return (width_mm, height_mm)
+
+
 def publish_display(display, path='/run/sailplay-display.ini', *, insets=None):
     modes = display_modes(display)
     maximum = max(1, min(60, int(display.get('maxFPS', 30))))
     if insets is None:
         insets = display_safe_insets(display)
+    width_mm, height_mm = display_physical_size(display)
     fd, temporary = tempfile.mkstemp(prefix='.sailplay-display-', dir=os.path.dirname(path))
     try:
         with os.fdopen(fd, 'w') as stream:
             stream.write(
                 '[Display]\nwidth={}\nheight={}\nmaxFPS={}\n'
+                'widthPhysical={}\nheightPhysical={}\n'
                 'safeLeft={}\nsafeTop={}\nsafeRight={}\nsafeBottom={}\n'.format(
-                    *modes[0], maximum, *insets
+                    *modes[0], maximum, width_mm, height_mm, *insets
                 )
             )
             os.fchmod(stream.fileno(), 0o644)
