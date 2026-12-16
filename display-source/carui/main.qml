@@ -22,8 +22,9 @@ Window {
     property real fallbackScale: portrait
                                  ? Math.min(projectionWindow.width / 720, projectionWindow.height / 960)
                                  : Math.min(projectionWindow.width / 960, projectionWindow.height / 720)
-    property real maxLogicalScale: Math.min(projectionWindow.width / (portrait ? 540 : 760),
-                                            projectionWindow.height / 440)
+    property real maxLogicalScale: portrait
+                                   ? Math.min(projectionWindow.width / 720, projectionWindow.height / 960)
+                                   : Math.min(projectionWindow.width / 960, projectionWindow.height / 720)
     width: projectionWindow.width / scale; height: projectionWindow.height / scale
     scale: Math.max(0.55, Math.min(hasPhysicalSize ? (displayPpi / 160.0) : fallbackScale, maxLogicalScale, 2.0))
     transformOrigin: Item.TopLeft

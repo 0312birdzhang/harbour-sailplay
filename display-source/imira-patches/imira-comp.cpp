@@ -775,8 +775,9 @@ public:
         const double fallback = portrait
             ? qMin(double(width) / 720.0, double(height) / 960.0)
             : qMin(double(width) / 960.0, double(height) / 720.0);
-        const double maxLogical = qMin(double(width) / (portrait ? 540.0 : 760.0),
-                                       double(height) / 440.0);
+        const double maxLogical = portrait
+            ? qMin(double(width) / 720.0, double(height) / 960.0)
+            : qMin(double(width) / 960.0, double(height) / 720.0);
         return qMax(0.55, qMin(qMin(hasPhys ? (ppi / 160.0) : fallback, maxLogical), 2.0));
     }
 
