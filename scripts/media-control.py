@@ -146,6 +146,16 @@ def any_local_playing(bus, interface):
     return False
 
 
+def normalize_duration_ms(length_raw, pos_ms=0):
+    """Convert MPRIS mpris:length (normally us, but ms on jolla-mediaplayer) to ms."""
+    value = max(0, int(length_raw or 0))
+    if not value:
+        return 0
+    if value < 3600000 or (pos_ms > (value // 1000) + 1000 and pos_ms <= value + 5000):
+        return value
+    return value // 1000
+
+
 def now_playing_snapshot(bus, interface):
     best = None
     for name in bus.list_names():
@@ -169,6 +179,7 @@ def now_playing_snapshot(bus, interface):
             album = str(meta.get('xesam:album', ''))
             length_us = int(meta.get('mpris:length', 0) or 0)
             pos_us = int(props.get('Position', 0) or 0)
+            pos_ms = max(0, pos_us // 1000)
             try:
                 app = str(props_iface.Get('org.mpris.MediaPlayer2', 'Identity', timeout=1))
             except Exception:
@@ -178,8 +189,8 @@ def now_playing_snapshot(bus, interface):
                 'title': title,
                 'artist': artist,
                 'album': album,
-                'durationMs': max(0, length_us // 1000),
-                'positionMs': max(0, pos_us // 1000),
+                'durationMs': normalize_duration_ms(length_us, pos_ms),
+                'positionMs': pos_ms,
                 'app': app,
             })
             if best is None or entry[:2] < best[:2]:

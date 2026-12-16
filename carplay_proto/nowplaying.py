@@ -1,4 +1,5 @@
 """iAP2 NowPlayingUpdates (0x5000/0x5001/0x5002) encoder and MPRIS feeder."""
+import hashlib
 import json
 import logging
 import struct
@@ -23,6 +24,11 @@ def _cstr(text):
     return data.decode('utf-8', 'ignore').encode('utf-8') + b'\x00'
 
 
+def _persistent_id(title, artist, album):
+    digest = hashlib.sha256('{}\x00{}\x00{}'.format(title, artist, album).encode('utf-8')).digest()
+    return struct.unpack('>Q', digest[:8])[0] or 1
+
+
 def encode_now_playing(snapshot):
     """Build an iAP2 NowPlayingUpdate (0x5001) control frame."""
     status = STATUS_MAP.get(snapshot.get('status', 'Stopped'), 0)
@@ -32,13 +38,15 @@ def encode_now_playing(snapshot):
     title = snapshot.get('title') or ''
     artist = snapshot.get('artist') or ''
     album = snapshot.get('album') or ''
-    if title:
+    if title or artist or album or duration_ms:
+        # Always include PersistentIdentifier, Title, Album and Artist (even as
+        # empty NUL-terminated strings) so incremental iAP2 receivers clear
+        # stale artist/album fields when switching to an untagged track.
+        item_params += encode_param(0, struct.pack('>Q', _persistent_id(title, artist, album)))
         item_params += encode_param(1, _cstr(title))
-    if duration_ms:
-        item_params += encode_param(4, struct.pack('>I', duration_ms))
-    if album:
+        if duration_ms:
+            item_params += encode_param(4, struct.pack('>I', duration_ms))
         item_params += encode_param(6, _cstr(album))
-    if artist:
         item_params += encode_param(12, _cstr(artist))
 
     playback_params = encode_param(0, struct.pack('>B', status))
