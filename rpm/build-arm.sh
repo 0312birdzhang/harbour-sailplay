@@ -6,7 +6,7 @@
 #
 # Outputs land in rpm/payload/ (git-ignored); rpm/make-rpm.sh packs them.
 # x264 is built as a static PIC lib with AArch64 NEON assembly enabled
-# and linked into carlife-capture, so the RPM carries no x264 runtime
+# and linked into sailplay-capture, so the RPM carries no x264 runtime
 # dependency — the SDK target repos have no x264 package.
 set -e
 ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd)
@@ -60,7 +60,7 @@ cd "$REPO/hal-call-audio"
 gcc -O2 -Wall -Wextra -pthread sailplay-hal-call-audio.c -ldl -o "$PAYLOAD/sailplay-hal-call-audio"
 echo "sailplay-hal-call-audio built"
 
-# --- carlife-capture (shm capture + x264 Annex-B encode) --------------------
+# --- sailplay-capture (shm capture + HW/x264 Annex-B encode) ----------------
 # The wayland-scanner protocol .c must stay C: compiled by g++ its interface
 # symbols get C++-mangled and recorder.cpp (which includes the extern "C"
 # client header) cannot resolve them.
@@ -68,14 +68,14 @@ cd "$REPO/capture"
 gcc -O2 -Iprotocol -c protocol/lipstick-recorder-protocol.c -o protocol.o
 g++ -O2 -std=c++11 -pthread \
     -Isrc -Iprotocol -I"$X264_OUT" \
-    carlife-capture.cpp shmsource.cpp x264_encoder.cpp \
+    sailplay-capture.cpp shmsource.cpp x264_encoder.cpp droidmedia_encoder.cpp \
     src/recorder.cpp src/convert.cpp \
     protocol.o \
     "$X264_OUT/libx264.a" \
     $(pkg-config --libs wayland-client) \
-    -lm -ldl -o "$PAYLOAD/carlife-capture"
+    -lm -ldl -o "$PAYLOAD/sailplay-capture"
 rm -f protocol.o
-echo "carlife-capture built"
+echo "sailplay-capture built"
 
 file "$PAYLOAD"/*
 echo "BUILD_ALL_OK"

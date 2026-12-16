@@ -25,7 +25,7 @@ class ChildPidTests(unittest.TestCase):
     def test_scan_without_children_file(self):
         with tempfile.TemporaryDirectory() as root:
             # Command names can contain spaces and parentheses.
-            fake_proc(root, {100: (1, 'su'), 101: (100, 'carlife-capture'),
+            fake_proc(root, {100: (1, 'su'), 101: (100, 'sailplay-capture'),
                              102: (100, 'odd ) name'), 103: (1, 'other'), 104: (101, 'grandchild')})
             self.assertEqual(child_pids(100, proc=root), [101, 102])
 

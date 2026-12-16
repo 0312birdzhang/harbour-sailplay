@@ -24,7 +24,7 @@ rpm -q harbour-sailplay
 if rpm -q harbour-sailife; then echo 'Sailife unexpectedly remains'; exit 1; fi
 test -x /opt/sailplay/imira-comp
 test -x /opt/sailplay/carui/carui
-test -x /opt/sailplay/carlife-capture
+test -x /opt/sailplay/sailplay-capture
 python3 -c 'import sys;sys.path.insert(0,"/opt/sailplay");from carplay_proto.display import DisplayPipeline;from carplay_proto.nativecrypto import NativeChaCha;NativeChaCha(bytes(32));import dbus;from gi.repository import GLib;print("Sailplay runtime imports OK")'
 systemctl start sailplay.service
 systemctl show sailplay.service -p ActiveState -p MainPID

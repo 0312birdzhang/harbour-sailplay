@@ -129,7 +129,7 @@ def projected_apps(proc='/proc', workers=False):
                 with open(base + '/cmdline', 'rb') as source:
                     arguments = source.read().split(b'\0')
                 compositor = arguments[0] == b'/opt/sailplay/imira-comp'
-                capture = arguments[0] == b'/opt/sailplay/carlife-capture' and marker in arguments
+                capture = arguments[0] == b'/opt/sailplay/sailplay-capture' and marker in arguments
                 keyboard = (arguments[0] in (b'/usr/bin/python3', b'/bin/python3')
                             and arguments[1:2] == [b'/opt/sailplay/scripts/keyboard-server.py'])
                 input_method = (arguments[:3] == [b'maliit-server', b'-override-address',
@@ -272,8 +272,8 @@ class DisplayPipeline:
                     'QT_IM_MODULE=Maliit MALIIT_SERVER_ADDRESS=unix:path=/run/user/100000/sailplay-maliit/socket '
                     'QT_QPA_PLATFORM=wayland '
                     'WAYLAND_DISPLAY=imira-comp-0 /opt/sailplay/carui/carui /opt/sailplay/carui/main.qml {} {}'.format(self.width,self.height))
-        self.capture=self.launch('capture','env XDG_RUNTIME_DIR=/run/user/100000 /opt/sailplay/carlife-capture '
-                    '--input shm --out '+self.fifo+' --width {} --height {} --fps {} --bitrate {}'.format(
+        self.capture=self.launch('capture','env XDG_RUNTIME_DIR=/run/user/100000 /opt/sailplay/sailplay-capture '
+                    '--input shm --encoder auto --out '+self.fifo+' --width {} --height {} --fps {} --bitrate {}'.format(
                         self.encoded_width,self.encoded_height,self.fps,4000000*self.fps//30))
         print('Sailife virtual UI/capture started; dedicated projection FIFO',flush=True)
         return self
@@ -293,7 +293,7 @@ class DisplayPipeline:
         for pid in candidates:
             try:
                 executable = os.readlink('/proc/{}/exe'.format(pid))
-                if executable != '/opt/sailplay/carlife-capture':
+                if executable != '/opt/sailplay/sailplay-capture':
                     continue
                 with open('/proc/{}/cmdline'.format(pid), 'rb') as source:
                     arguments = source.read().split(b'\0')

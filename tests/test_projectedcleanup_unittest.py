@@ -42,10 +42,10 @@ class ProjectedCleanupTests(unittest.TestCase):
             marker = '/run/sailplay/sailplay-display-500.h264'
             fixtures = (
                 (101, marker, ['/opt/sailplay/imira-comp', '--width', '960']),
-                (102, marker, ['/opt/sailplay/carlife-capture', '--out', marker]),
+                (102, marker, ['/opt/sailplay/sailplay-capture', '--out', marker]),
                 (103, marker, ['/usr/bin/python3', '/opt/sailplay/scripts/keyboard-server.py']),
                 (104, '', ['/opt/sailplay/imira-comp']),
-                (105, marker, ['/opt/sailplay/carlife-capture', '--out', '/unrelated']),
+                (105, marker, ['/opt/sailplay/sailplay-capture', '--out', '/unrelated']),
                 (106, marker, ['/usr/bin/python3', '/unrelated/keyboard-server.py']),
                 (107, '/unrelated/file', ['/opt/sailplay/imira-comp']))
             for pid, value, arguments in fixtures:

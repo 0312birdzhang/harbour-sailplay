@@ -1,6 +1,6 @@
 Name: harbour-sailplay
-Version: 0.1.1
-Release: 200
+Version: 0.2.0
+Release: 1
 Summary: SailfishOS wireless CarPlay and Android Auto phone with virtual display
 License: GPL-3.0-or-later
 Source0: %{name}-%{version}.tar.bz2
@@ -59,7 +59,7 @@ install -D -m 0644 sailplay_sdk/interfaces/org.sailplay.Session1.xml %{buildroot
 install -D -m 0644 sailplay_sdk/interfaces/org.sailplay.Navigation1.xml %{buildroot}/usr/share/dbus-1/interfaces/org.sailplay.Navigation1.xml
 install -D -m 0644 sailplay_sdk/interfaces/org.sailplay.Content1.xml %{buildroot}/usr/share/dbus-1/interfaces/org.sailplay.Content1.xml
 install -m 2755 rpm/payload/imira-comp %{buildroot}/opt/sailplay/imira-comp
-install -m 2755 rpm/payload/carlife-capture %{buildroot}/opt/sailplay/carlife-capture
+install -m 2755 rpm/payload/sailplay-capture %{buildroot}/opt/sailplay/sailplay-capture
 install -m 0755 rpm/payload/carui %{buildroot}/opt/sailplay/carui/carui
 mkdir -p %{buildroot}/opt/sailplay/communication
 install -D -m 0755 rpm/payload/sailplay-communication %{buildroot}/usr/bin/sailplay-communication
@@ -157,7 +157,7 @@ systemctl daemon-reload || :
 /opt/sailplay/carui-apps.conf
 /opt/sailplay/version
 %attr(2755,root,privileged) /opt/sailplay/imira-comp
-%attr(2755,root,privileged) /opt/sailplay/carlife-capture
+%attr(2755,root,privileged) /opt/sailplay/sailplay-capture
 /usr/lib/systemd/system/sailplay.service
 /usr/lib/systemd/system/sailplay-reconnect.service
 /etc/pulse/xpolicy.conf.d/sailplay.conf

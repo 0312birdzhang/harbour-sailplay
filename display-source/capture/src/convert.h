@@ -14,7 +14,7 @@ namespace imira {
 class FrameConverter {
 public:
     // dstFormat: true = NV12 (interleaved chroma), false = I420 (planar).
-    void configure(int dstWidth, int dstHeight, bool nv12);
+    void configure(int dstWidth, int dstHeight, bool nv12, int sliceHeight = 0);
 
     // src is tightly packed R,G,B,A bytes (stride in bytes), optionally
     // vertically flipped (yInverted). rotation: 0, 90 or 270 (content
@@ -29,7 +29,7 @@ public:
     int dstHeight() const { return m_dh; }
 
 private:
-    int m_dw = 0, m_dh = 0;
+    int m_dw = 0, m_dh = 0, m_sliceH = 0;
     bool m_nv12 = true;
     int m_boxX = 0, m_boxY = 0, m_boxW = 0, m_boxH = 0;
     int m_lastSrcW = 0, m_lastSrcH = 0, m_lastRot = -1;

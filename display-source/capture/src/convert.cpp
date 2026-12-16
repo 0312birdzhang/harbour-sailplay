@@ -15,10 +15,11 @@
 
 namespace imira {
 
-void FrameConverter::configure(int dstWidth, int dstHeight, bool nv12)
+void FrameConverter::configure(int dstWidth, int dstHeight, bool nv12, int sliceHeight)
 {
     m_dw = dstWidth & ~1;
     m_dh = dstHeight & ~1;
+    m_sliceH = (sliceHeight >= m_dh) ? (sliceHeight & ~1) : m_dh;
     m_nv12 = nv12;
     m_lastSrcW = m_lastSrcH = 0;
     m_lastRot = -1;
@@ -51,15 +52,11 @@ uint8_t *FrameConverter::convert(const uint8_t *src, int srcW, int srcH,
     if (srcW != m_lastSrcW || srcH != m_lastSrcH || rotation != m_lastRot)
         updateMaps(srcW, srcH, rotation);
 
-    const size_t ySize = (size_t)m_dw * m_dh;
+    const size_t ySize = (size_t)m_dw * m_sliceH;
     const size_t size = ySize * 3 / 2;
     uint8_t *dst = static_cast<uint8_t *>(malloc(size));
     if (!dst)
         return nullptr;
-
-    // Black in YUV limited range: Y=16, U=V=128.
-    memset(dst, 16, ySize);
-    memset(dst + ySize, 128, size - ySize);
 
     uint8_t *dstY = dst;
     uint8_t *dstC = dst + ySize;                 // NV12: interleaved UV
@@ -67,47 +64,87 @@ uint8_t *FrameConverter::convert(const uint8_t *src, int srcW, int srcH,
     uint8_t *dstV = dst + ySize + ySize / 4;
 
 #if defined(__aarch64__)
-    // Projection shm already has the encoder's dimensions. Avoid the general
-    // scaler's coordinate divisions and process eight RGBA pixels at a time.
-    // Keep the same BT.601 coefficients and point-sampled chroma as below.
-    if (rotation == 0 && srcW == m_dw && srcH == m_dh && (m_dw % 8) == 0) {
+    // Projection shm already has the encoder's dimensions. Skip the letterbox
+    // memset and process 16 RGBA pixels at a time with 128-bit NEON.
+    if (rotation == 0 && srcW == m_dw && srcH == m_dh && (m_dw % 16) == 0) {
+        const uint8x8_t c66 = vdup_n_u8(66);
+        const uint8x8_t c129 = vdup_n_u8(129);
+        const uint8x8_t c25 = vdup_n_u8(25);
+        const uint16x8_t c128u = vdupq_n_u16(128);
+        const uint8x16_t c16 = vdupq_n_u8(16);
+        const int16x8_t c128s = vdupq_n_s16(128);
+        const uint8x8_t c128b = vdup_n_u8(128);
+
         for (int y = 0; y < m_dh; ++y) {
             const uint8_t *row = src + (size_t)(yInverted ? srcH - 1 - y : y) * srcStride;
-            for (int x = 0; x < m_dw; x += 8) {
-                const uint8x8x4_t rgba = vld4_u8(row + x * 4);
-                uint16x8_t luma = vmull_u8(rgba.val[0], vdup_n_u8(66));
-                luma = vmlal_u8(luma, rgba.val[1], vdup_n_u8(129));
-                luma = vmlal_u8(luma, rgba.val[2], vdup_n_u8(25));
-                luma = vaddq_u16(luma, vdupq_n_u16(128));
-                vst1_u8(dstY + (size_t)y * m_dw + x,
-                         vadd_u8(vshrn_n_u16(luma, 8), vdup_n_u8(16)));
-                if ((y & 1) == 0) {
-                    const int16x8_t r = vreinterpretq_s16_u16(vmovl_u8(rgba.val[0]));
-                    const int16x8_t g = vreinterpretq_s16_u16(vmovl_u8(rgba.val[1]));
-                    const int16x8_t b = vreinterpretq_s16_u16(vmovl_u8(rgba.val[2]));
+            uint8_t *outY = dstY + (size_t)y * m_dw;
+            const bool chromaRow = ((y & 1) == 0);
+            uint8_t *outC = dstC + (size_t)(y / 2) * m_dw;
+            uint8_t *outU = dstU + (size_t)(y / 2) * (m_dw / 2);
+            uint8_t *outV = dstV + (size_t)(y / 2) * (m_dw / 2);
+
+            for (int x = 0; x < m_dw; x += 16) {
+                const uint8x16x4_t rgba = vld4q_u8(row + x * 4);
+                // Luma for low 8 and high 8 pixels
+                uint16x8_t ylo = vmull_u8(vget_low_u8(rgba.val[0]), c66);
+                ylo = vmlal_u8(ylo, vget_low_u8(rgba.val[1]), c129);
+                ylo = vmlal_u8(ylo, vget_low_u8(rgba.val[2]), c25);
+                ylo = vaddq_u16(ylo, c128u);
+
+                uint16x8_t yhi = vmull_high_u8(rgba.val[0], vdupq_n_u8(66));
+                yhi = vmlal_high_u8(yhi, rgba.val[1], vdupq_n_u8(129));
+                yhi = vmlal_high_u8(yhi, rgba.val[2], vdupq_n_u8(25));
+                yhi = vaddq_u16(yhi, c128u);
+
+                const uint8x16_t y8 = vaddq_u8(vcombine_u8(vshrn_n_u16(ylo, 8), vshrn_n_u16(yhi, 8)), c16);
+                vst1q_u8(outY + x, y8);
+
+                if (chromaRow) {
+                    // Subsample even pixels first: 16 -> 8 pixels before chroma math
+                    const uint8x8_t r8 = vget_low_u8(vuzp1q_u8(rgba.val[0], rgba.val[0]));
+                    const uint8x8_t g8 = vget_low_u8(vuzp1q_u8(rgba.val[1], rgba.val[1]));
+                    const uint8x8_t b8 = vget_low_u8(vuzp1q_u8(rgba.val[2], rgba.val[2]));
+                    const int16x8_t r = vreinterpretq_s16_u16(vmovl_u8(r8));
+                    const int16x8_t g = vreinterpretq_s16_u16(vmovl_u8(g8));
+                    const int16x8_t b = vreinterpretq_s16_u16(vmovl_u8(b8));
+
                     int16x8_t u = vmulq_n_s16(b, 112);
-                    u = vmlsq_n_s16(u, r, 38); u = vmlsq_n_s16(u, g, 74);
+                    u = vmlsq_n_s16(u, r, 38);
+                    u = vmlsq_n_s16(u, g, 74);
                     int16x8_t v = vmulq_n_s16(r, 112);
-                    v = vmlsq_n_s16(v, g, 94); v = vmlsq_n_s16(v, b, 18);
-                    const uint8x8_t us = vadd_u8(vreinterpret_u8_s8(vshrn_n_s16(vaddq_s16(u, vdupq_n_s16(128)), 8)), vdup_n_u8(128));
-                    const uint8x8_t vs = vadd_u8(vreinterpret_u8_s8(vshrn_n_s16(vaddq_s16(v, vdupq_n_s16(128)), 8)), vdup_n_u8(128));
-                    const uint8x8_t ue = vuzp_u8(us, vdup_n_u8(0)).val[0];
-                    const uint8x8_t ve = vuzp_u8(vs, vdup_n_u8(0)).val[0];
-                    const size_t offset = (size_t)(y / 2) * (m_dw / 2) + x / 2;
+                    v = vmlsq_n_s16(v, g, 94);
+                    v = vmlsq_n_s16(v, b, 18);
+
+                    const uint8x8_t u8 = vadd_u8(vreinterpret_u8_s8(vshrn_n_s16(vaddq_s16(u, c128s), 8)), c128b);
+                    const uint8x8_t v8 = vadd_u8(vreinterpret_u8_s8(vshrn_n_s16(vaddq_s16(v, c128s), 8)), c128b);
+
                     if (m_nv12) {
-                        vst1_u8(dstC + offset * 2, vzip_u8(ue, ve).val[0]);
+                        uint8x8x2_t uv = {{ u8, v8 }};
+                        vst2_u8(outC + x, uv);
                     } else {
-                        const uint32_t up = vget_lane_u32(vreinterpret_u32_u8(ue), 0);
-                        const uint32_t vp = vget_lane_u32(vreinterpret_u32_u8(ve), 0);
-                        memcpy(dstU + offset, &up, 4); memcpy(dstV + offset, &vp, 4);
+                        vst1_u8(outU + x / 2, u8);
+                        vst1_u8(outV + x / 2, v8);
                     }
                 }
+            }
+        }
+        if (m_sliceH > m_dh) {
+            memset(dstY + (size_t)m_dh * m_dw, 16, (size_t)(m_sliceH - m_dh) * m_dw);
+            if (m_nv12) {
+                memset(dstC + (size_t)(m_dh / 2) * m_dw, 128, (size_t)((m_sliceH - m_dh) / 2) * m_dw);
+            } else {
+                memset(dstU + (size_t)(m_dh / 2) * (m_dw / 2), 128, (size_t)((m_sliceH - m_dh) / 2) * (m_dw / 2));
+                memset(dstV + (size_t)(m_dh / 2) * (m_dw / 2), 128, (size_t)((m_sliceH - m_dh) / 2) * (m_dw / 2));
             }
         }
         if (outSize) *outSize = size;
         return dst;
     }
 #endif
+
+    // Black in YUV limited range: Y=16, U=V=128 (needed for letterboxed/scaled path).
+    memset(dst, 16, ySize);
+    memset(dst + ySize, 128, size - ySize);
 
     const int cw = (rotation == 90 || rotation == 270) ? srcH : srcW;
     const int ch = (rotation == 90 || rotation == 270) ? srcW : srcH;

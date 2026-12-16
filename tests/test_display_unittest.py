@@ -61,11 +61,11 @@ class DisplayFramesTests(unittest.TestCase):
             if path.endswith('/children'):
                 return io.StringIO('101 102')
             if path == '/proc/101/cmdline':
-                return io.BytesIO(b'carlife-capture\0--out\0/unrelated\0')
-            return io.BytesIO(b'carlife-capture\0--out\0' + pipeline.fifo.encode() + b'\0')
+                return io.BytesIO(b'sailplay-capture\0--out\0/unrelated\0')
+            return io.BytesIO(b'sailplay-capture\0--out\0' + pipeline.fifo.encode() + b'\0')
         with patch('carplay_proto.display.os.path.exists', return_value=True), \
              patch('builtins.open', side_effect=read), \
-             patch('os.readlink', side_effect=lambda path: '/usr/bin/su' if path == '/proc/100/exe' else '/opt/sailplay/carlife-capture'), \
+             patch('os.readlink', side_effect=lambda path: '/usr/bin/su' if path == '/proc/100/exe' else '/opt/sailplay/sailplay-capture'), \
              patch('os.kill') as kill:
             pipeline.request_keyframe()
             kill.assert_called_once_with(102, signal.SIGUSR1)
