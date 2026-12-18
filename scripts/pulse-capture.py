@@ -291,6 +291,45 @@ def hardware_sinks(short_sinks):
             if len(fields)>2 and fields[2] in HARDWARE_SINK_MODULES]
 
 
+def fallback_output(output):
+    """Phone output that media belongs on once the private sink is gone.
+
+    Mirrors the Sailfish policy choice for media: the Droid HAL sink flagged
+    for media latency, else the primary one, else any HAL sink.
+    """
+    best=None
+    for block in re.split(r'(?m)^Sink #',output)[1:]:
+        name=re.search(r'(?m)^\s*Name:\s*(\S+)',block)
+        driver=re.search(r'(?m)^\s*Driver:\s*(\S+)',block)
+        if not name or not driver or driver.group(1) not in HARDWARE_SINK_MODULES:continue
+        rank=(0 if re.search(r'(?m)^\s*droid\.output\.media_latency\s*=\s*"true"',block)
+              else 1 if re.search(r'(?m)^\s*droid\.output\.primary\s*=\s*"true"',block) else 2)
+        if best is None or rank<best[0]:best=(rank,name.group(1))
+    return best[1] if best else None
+
+
+def rehome_private_inputs(cast):
+    """Move streams still on the private sink to a phone output before unload.
+
+    A stream first seen on a sink that vanished during the session (the car's
+    Bluetooth A2DP sink) cannot be moved back. Unloading the private sink
+    would then drop it on the default sink, which is sink.null on Sailfish:
+    the player keeps running but stays silent until it is restarted, because
+    the audio policy does not route an existing stream again.
+    """
+    index=next((l.split()[0] for l in pactl('list','short','sinks').splitlines() if len(l.split())>1 and l.split()[1]==cast),None)
+    if index is None:return
+    stranded=[l.split()[0] for l in pactl('list','short','sink-inputs').splitlines() if len(l.split())>1 and l.split()[1]==index]
+    if not stranded:return
+    target=fallback_output(pactl('list','sinks'))
+    if not target:return
+    for key in stranded:
+        try:
+            pactl('move-sink-input',key,target)
+            print('Audio stream rehomed id={} sink={}'.format(key,target),file=sys.stderr,flush=True)
+        except subprocess.SubprocessError:pass
+
+
 def pause_cast_players():
     if not os.path.exists('/run/sailplay-media-active'):return
     environment=dict(os.environ,DBUS_SESSION_BUS_ADDRESS='unix:path=/run/user/100000/dbus/user_bus_socket')
@@ -315,6 +354,8 @@ def restore_outputs():
     # and restore hardware levels afterwards, before making output audible.
     cast=state.get('cast','')
     if cast.startswith('sailplay_cast_'):
+        try:rehome_private_inputs(cast)
+        except (subprocess.SubprocessError,OSError):pass
         for line in pactl('list','short','modules').splitlines():
             fields=line.split(None,2)
             if (len(fields)==3 and fields[1]=='module-null-sink'

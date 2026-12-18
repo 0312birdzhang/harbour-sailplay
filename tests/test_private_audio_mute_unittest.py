@@ -62,6 +62,32 @@ class PrivateMuteTests(unittest.TestCase):
             self.assertIn(call('set-sink-input-mute','1','0'),mocked.call_args_list)
             self.assertFalse(any('2' in c.args for c in mocked.call_args_list))
 
+    def test_streams_left_on_the_private_sink_go_to_the_media_output(self):
+        # The sink a stream came from (the car's A2DP sink) may be gone at the
+        # end; unloading the private sink would drop it on sink.null.
+        from unittest.mock import patch,call
+        sinks=('Sink #0\n\tName: sink.primary_output\n\tDriver: module-droid-card.c\n\tProperties:\n\t\tdroid.output.primary = "true"\n'
+               'Sink #1\n\tName: sink.deep_buffer\n\tDriver: module-droid-card.c\n\tProperties:\n\t\tdroid.output.media_latency = "true"\n'
+               'Sink #3\n\tName: sink.null\n\tDriver: module-null-sink.c\n'
+               'Sink #9\n\tName: sailplay_cast_123\n\tDriver: module-null-sink.c\n')
+        def pactl(*args):
+            if args==('list','short','sinks'):return '1\tsink.deep_buffer\tmodule-droid-card.c\n9\tsailplay_cast_123\tmodule-null-sink.c\n'
+            if args==('list','short','sink-inputs'):return '48\t9\t37\tprotocol-native.c\n191\t1\t40\tprotocol-native.c\n194\t9\t41\tprotocol-native.c\n'
+            if args==('list','sinks'):return sinks
+            return ''
+        with patch.object(pulse,'pactl',side_effect=pactl) as mocked:
+            pulse.rehome_private_inputs('sailplay_cast_123')
+        moves=[c for c in mocked.call_args_list if c.args[0]=='move-sink-input']
+        self.assertEqual(moves,[call('move-sink-input','48','sink.deep_buffer'),call('move-sink-input','194','sink.deep_buffer')])
+
+    def test_fallback_output_prefers_media_then_primary_and_ignores_other_sinks(self):
+        primary='Sink #0\n\tName: sink.primary_output\n\tDriver: module-droid-card.c\n\t\tdroid.output.primary = "true"\n'
+        fast='Sink #2\n\tName: sink.fast\n\tDriver: module-droid-card.c\n\t\tdroid.output.low_latency = "true"\n'
+        null='Sink #3\n\tName: sink.null\n\tDriver: module-null-sink.c\n'
+        self.assertEqual(pulse.fallback_output(fast+primary+null),'sink.primary_output')
+        self.assertEqual(pulse.fallback_output(fast+null),'sink.fast')
+        self.assertIsNone(pulse.fallback_output(null))
+
     def test_only_droid_hal_sinks_are_muted(self):
         listing = ('0\tsink.primary_output\tmodule-alsa-sink.c\ts16le 2ch 48000Hz\tRUNNING\n'
                    '1\tsink.null\tmodule-null-sink.c\ts16le 2ch 48000Hz\tSUSPENDED\n'
