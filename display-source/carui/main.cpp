@@ -1,5 +1,7 @@
 #include "themesettings.h"
 #include <QGuiApplication>
+#include <QScreen>
+#include <zlib.h>
 #include <QTranslator>
 #include <QLocale>
 #include <QQmlApplicationEngine>
@@ -86,6 +88,14 @@ struct AvailableApp {
     QString exec;
     QString icon;
     SailplayApplication sdk;
+    bool saildroid = false;
+    bool saildroidMap = false;
+    QString saildroidPackage;
+    bool carSupported() const { return sdk.valid || saildroid; }
+    bool mapCapable() const {
+        return (sdk.valid && sdk.capabilities.contains(QStringLiteral("navigation")))
+               || (saildroid && saildroidMap);
+    }
 };
 static QVector<AvailableApp> g_available;
 
@@ -243,6 +253,152 @@ static QString extractBinary(const QString &exec)
     return binary;
 }
 
+static bool saildroidHasCarSdk(const QString &pkg, bool *outIsMap = nullptr)
+{
+    if (outIsMap) *outIsMap = false;
+    if (pkg.isEmpty() || pkg.contains(QLatin1Char('/')) || pkg.contains(QLatin1String("..")))
+        return false;
+    QString apkPath = QStringLiteral("/home/art/apps/") + pkg + QStringLiteral("/base.apk");
+    if (!QFile::exists(apkPath)) {
+        QDir verDir(QStringLiteral("/home/art/apps/") + pkg + QStringLiteral("/versions"));
+        const QStringList vers = verDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+        for (int i = vers.size() - 1; i >= 0; --i) {
+            const QString cand = verDir.filePath(vers[i] + QStringLiteral("/base.apk"));
+            if (QFile::exists(cand)) { apkPath = cand; break; }
+        }
+    }
+    QFile f(apkPath);
+    if (!f.open(QIODevice::ReadOnly))
+        return false;
+    // Locate End of Central Directory (EOCD) in the last 65KB of the APK.
+    const qint64 fsize = f.size();
+    const qint64 tailSize = qMin<qint64>(fsize, 65557);
+    if (tailSize < 22 || !f.seek(fsize - tailSize))
+        return false;
+    const QByteArray tail = f.read(tailSize);
+    auto u16 = [](const unsigned char *p) -> quint16 { return quint16(p[0]) | (quint16(p[1]) << 8); };
+    auto u32 = [](const unsigned char *p) -> quint32 {
+        return quint32(p[0]) | (quint32(p[1]) << 8) | (quint32(p[2]) << 16) | (quint32(p[3]) << 24);
+    };
+    const unsigned char *td = reinterpret_cast<const unsigned char *>(tail.constData());
+    qint64 eocdOff = -1;
+    for (qint64 i = tail.size() - 22; i >= 0; --i) {
+        if (td[i] == 0x50 && td[i + 1] == 0x4b && td[i + 2] == 0x05 && td[i + 3] == 0x06) {
+            eocdOff = i;
+            break;
+        }
+    }
+    if (eocdOff < 0)
+        return false;
+    const quint32 cdSize = u32(td + eocdOff + 12);
+    const quint32 cdOffset = u32(td + eocdOff + 16);
+    if (cdSize == 0 || qint64(cdOffset) + qint64(cdSize) > fsize || cdSize > 32 * 1024 * 1024)
+        return false;
+    if (!f.seek(cdOffset))
+        return false;
+    const QByteArray cd = f.read(cdSize);
+    const unsigned char *cdp = reinterpret_cast<const unsigned char *>(cd.constData());
+    qint64 pos = 0;
+    QByteArray manifest;
+    while (pos + 46 <= cd.size()) {
+        if (cdp[pos] != 0x50 || cdp[pos + 1] != 0x4b || cdp[pos + 2] != 0x01 || cdp[pos + 3] != 0x02)
+            break;
+        const quint16 method = u16(cdp + pos + 10);
+        const quint32 compSize = u32(cdp + pos + 20);
+        const quint32 uncompSize = u32(cdp + pos + 24);
+        const quint16 nameLen = u16(cdp + pos + 28);
+        const quint16 extraLen = u16(cdp + pos + 30);
+        const quint16 commentLen = u16(cdp + pos + 32);
+        const quint32 localOff = u32(cdp + pos + 42);
+        if (pos + 46 + nameLen > cd.size())
+            break;
+        if (nameLen == 19 && memcmp(cdp + pos + 46, "AndroidManifest.xml", 19) == 0) {
+            if (uncompSize > 8 * 1024 * 1024 || !f.seek(localOff))
+                return false;
+            const QByteArray lh = f.read(30);
+            if (lh.size() < 30)
+                return false;
+            const unsigned char *lhp = reinterpret_cast<const unsigned char *>(lh.constData());
+            const quint16 lNameLen = u16(lhp + 26);
+            const quint16 lExtraLen = u16(lhp + 28);
+            if (!f.seek(qint64(localOff) + 30 + lNameLen + lExtraLen))
+                return false;
+            const QByteArray raw = f.read(compSize);
+            if (raw.size() != int(compSize))
+                return false;
+            if (method == 0) {
+                manifest = raw;
+            } else if (method == 8) {
+                manifest.resize(int(uncompSize));
+                z_stream zs{};
+                zs.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(raw.constData()));
+                zs.avail_in = uInt(raw.size());
+                zs.next_out = reinterpret_cast<Bytef *>(manifest.data());
+                zs.avail_out = uInt(manifest.size());
+                if (inflateInit2(&zs, -MAX_WBITS) != Z_OK)
+                    return false;
+                const int rc = inflate(&zs, Z_FINISH);
+                inflateEnd(&zs);
+                if (rc != Z_STREAM_END && rc != Z_OK)
+                    return false;
+            }
+            break;
+        }
+        pos += 46 + nameLen + extraLen + commentLen;
+    }
+    if (manifest.isEmpty())
+        return false;
+    const QByteArray lowerUtf8 = manifest.toLower();
+    QByteArray utf16Ascii;
+    utf16Ascii.reserve(manifest.size() / 2);
+    for (int i = 0; i + 1 < manifest.size(); i += 2) {
+        const unsigned char lo = static_cast<unsigned char>(manifest[i]);
+        const unsigned char hi = static_cast<unsigned char>(manifest[i + 1]);
+        if (hi == 0 && lo >= 0x20 && lo < 0x7f)
+            utf16Ascii.append(char(lo >= 'A' && lo <= 'Z' ? lo + 32 : lo));
+        else
+            utf16Ascii.append('\0');
+    }
+    static const char *const kCarMarkers[] = {
+        "com.google.android.gms.car.application",
+        "androidx.car.app.carappservice",
+        "com.baidu.carlife",
+        "baiducarlife",
+        "com.miui.carlink",
+        "carwith",
+        "com.huawei.hicar",
+        "com.iccoa.carlink",
+        "carlink",
+    };
+    bool hasCar = false;
+    for (const char *marker : kCarMarkers) {
+        if (lowerUtf8.contains(marker) || utf16Ascii.contains(marker)) {
+            hasCar = true;
+            break;
+        }
+    }
+    if (!hasCar)
+        return false;
+    if (outIsMap) {
+        static const char *const kMapMarkers[] = {
+            "huawei.intent.action.hicar.map",
+            "com.huawei.hicar.map.capability",
+            "ucar.service.map_app_service",
+            "ucar.service.map_service",
+            "com.ucar.intent.category.map_preview",
+            "androidx.car.app.category.navigation",
+            "android.intent.category.app_maps",
+        };
+        for (const char *mm : kMapMarkers) {
+            if (lowerUtf8.contains(mm) || utf16Ascii.contains(mm)) {
+                *outIsMap = true;
+                break;
+            }
+        }
+    }
+    return true;
+}
+
 // System desktops only. User-local ones (~/.local/share/applications)
 // include Android App Support / flatpak autogen launchers (e.g. QQ) whose
 // rendering goes through the Android container's SurfaceFlinger — imira
@@ -303,6 +459,52 @@ static void scanAvailableApps()
                 g_available[found] = a;
             else
                 g_available.append(a);
+        }
+    }
+    // Also scan SailDroid per-app desktop launchers in ~/.local/share/applications.
+    // Unlike Android App Support (apkd-launcher / alien_surface), SailDroid apps
+    // render directly over Wayland (wl_shell + qt_surface_extension + android_wlegl)
+    // and can be projected onto imira-comp-0.
+    {
+        QDir localDir(QDir::home().filePath(QStringLiteral(".local/share/applications")));
+        if (localDir.exists()) {
+            const QStringList files = localDir.entryList(
+                QStringList() << QStringLiteral("org.saildroid.app.*.desktop"), QDir::Files);
+            for (const QString &fn : files) {
+                QString name, exec, icon;
+                bool hidden = false;
+                if (!parseDesktopFile(localDir.filePath(fn), &name, &exec, &hidden, &icon))
+                    continue;
+                if (hidden || name.isEmpty() || !exec.contains(QStringLiteral("saildroid-app")))
+                    continue;
+                if (exec.contains(QStringLiteral("--manager")))
+                    continue;
+                const QStringList parts = exec.split(QLatin1Char(' '), QString::SkipEmptyParts);
+                QString pkg;
+                for (int i = 0; i + 1 < parts.size(); ++i) {
+                    if (parts[i] == QLatin1String("--package")) {
+                        pkg = parts[i + 1];
+                        break;
+                    }
+                }
+                if (pkg.isEmpty())
+                    continue;
+                AvailableApp a;
+                a.id = fn.left(fn.size() - 8);
+                a.name = name;
+                a.exec = exec;
+                a.icon = resolveIcon(icon);
+                bool isMap = false;
+                a.saildroid = saildroidHasCarSdk(pkg, &isMap);
+                a.saildroidMap = isMap;
+                a.saildroidPackage = pkg;
+                int found = -1;
+                for (int i = 0; i < g_available.size(); ++i) {
+                    if (g_available[i].id == a.id) { found = i; break; }
+                }
+                if (found >= 0) g_available[found] = a;
+                else g_available.append(a);
+            }
         }
     }
     std::sort(g_available.begin(), g_available.end(),
@@ -684,7 +886,7 @@ public:
         QVariantList l;
         for (const AppInfo &a : g_apps) {
             const AvailableApp *available = findAvailable(a.appId);
-            if (!available || !available->sdk.valid) continue;
+            if (!available || !available->carSupported()) continue;
             QVariantMap m;
             m.insert(QStringLiteral("appId"), a.appId);
             m.insert(QStringLiteral("category"), a.category);
@@ -703,7 +905,7 @@ public:
             const AvailableApp *a = findAvailable(id);
             const bool selected = std::any_of(g_apps.constBegin(), g_apps.constEnd(),
                 [&id](const AppInfo &app) { return app.appId == id; });
-            if (!a || !a->sdk.valid || !selected)
+            if (!a || !a->carSupported() || !selected)
                 continue;
             QVariantMap m;
             m.insert(QStringLiteral("appId"), id);
@@ -722,7 +924,7 @@ public:
         for (const QVariant &v : m_rows) {
             const QString id = v.toMap().value(QStringLiteral("appId")).toString();
             const AvailableApp *available = findAvailable(id);
-            if (available && available->sdk.valid && !ids.contains(id))
+            if (available && available->carSupported() && !ids.contains(id))
                 ids.append(id);
         }
         return ids;
@@ -769,15 +971,15 @@ public:
         QSettings s(dashboardConfigPath(), QSettings::IniFormat);
         const QString remembered = s.value(QStringLiteral("Dashboard/map")).toString();
         const AvailableApp *app = findAvailable(remembered);
-        if (app && app->sdk.valid && app->sdk.capabilities.contains(QStringLiteral("navigation")))
+        if (app && app->mapCapable())
             return remembered;
         for (const QString &id : g_recent) {
             app = findAvailable(id);
-            if (app && app->sdk.valid && app->sdk.capabilities.contains(QStringLiteral("navigation")))
+            if (app && app->mapCapable())
                 return id;
         }
         for (const AvailableApp &available : g_available) {
-            if (available.sdk.valid && available.sdk.capabilities.contains(QStringLiteral("navigation")))
+            if (available.mapCapable())
                 return available.id;
         }
         return QString();
@@ -817,8 +1019,7 @@ public:
     Q_INVOKABLE bool setDashboardApp(const QString &role, const QString &id) {
         const AvailableApp *app = findAvailable(id);
         if (role != QLatin1String("map")
-                || (!id.isEmpty() && (!app || !app->sdk.valid
-                    || !app->sdk.capabilities.contains(QStringLiteral("navigation"))))) return false;
+                || (!id.isEmpty() && (!app || !app->mapCapable()))) return false;
         QDir().mkpath(QFileInfo(dashboardConfigPath()).absolutePath());
         QSettings s(dashboardConfigPath(), QSettings::IniFormat);
         if (s.value(QStringLiteral("Dashboard/") + role).toString() == id) return true;
@@ -1571,12 +1772,13 @@ public:
     {
         QVariantList l;
         for (const AvailableApp &a : g_available) {
-            if (!showAll && !a.sdk.valid) continue;
+            const bool supported = a.sdk.valid || a.saildroid;
+            if (!showAll && !supported) continue;
             QVariantMap m;
             m.insert(QStringLiteral("id"), a.id);
             m.insert(QStringLiteral("name"), a.name);
             m.insert(QStringLiteral("icon"), a.icon);
-            m.insert(QStringLiteral("sdkIntegrated"), a.sdk.valid);
+            m.insert(QStringLiteral("sdkIntegrated"), supported);
             QSettings desktop(QStringLiteral("/usr/share/applications/") + a.id + QStringLiteral(".desktop"), QSettings::IniFormat);
             m.insert(QStringLiteral("backgroundPlayer"), a.id == QLatin1String("jolla-mediaplayer")
                 || a.sdk.mediaTemplate()
@@ -1623,7 +1825,7 @@ public:
     Q_INVOKABLE bool toggleApp(const QString &appId)
     {
         const AvailableApp *a = findAvailable(appId);
-        if (!a || !a->sdk.valid) return false;
+        if (!a || !a->carSupported()) return false;
         const QVariantList previousRows = m_rows;
         bool removed = false;
         for (int i = m_rows.size() - 1; i >= 0; --i) {
@@ -2065,7 +2267,7 @@ private:
                   const QString &name)
     {
         const AvailableApp *available = findAvailable(appId);
-        if (!available || !available->sdk.valid) return;
+        if (!available || !available->carSupported()) return;
         if (isMusicApp(appId) && !(available && available->sdk.renderer())
                 && !(available && available->sdk.contentTemplate() && m_projection)) {
             ensureMusicBackend(appId);
@@ -2119,7 +2321,7 @@ private:
                                  : QStringLiteral("S ") + appKey(appId));
             m_currentApp = appId;
             m_hiddenApps.remove(appId);
-            if (available->sdk.capabilities.contains(QStringLiteral("navigation")))
+            if (available->mapCapable())
                 setDashboardApp(QStringLiteral("map"), appId);
             qInfo("carui: showing %s\n",
                     name.toUtf8().constData());
@@ -2142,6 +2344,74 @@ private:
 
     qint64 launchProjectedApp(const AvailableApp &app)
     {
+        if (app.saildroid) {
+            const QString launcher = QStringLiteral("/home/art/current/libexec/saildroid-app");
+            if (!m_projection || app.saildroidPackage.isEmpty() || !QFileInfo(launcher).isExecutable())
+                return 0;
+            int screenW = 800, screenH = 480;
+            if (QScreen *scr = QGuiApplication::primaryScreen()) {
+                const QRect geo = scr->geometry();
+                if (geo.width() > 0 && geo.height() > 0) {
+                    screenW = geo.width();
+                    screenH = geo.height();
+                }
+            }
+            const int dockW = qRound(screenW / 9.0);
+            const int contentW = qMax(320, screenW - dockW);
+            const int contentH = qMax(240, screenH);
+            const QString sizeArg = QStringLiteral("%1x%2").arg(contentW).arg(contentH);
+            const QString densityArg = QString::number(contentH >= 720 ? 213 : 180);
+
+            QProcess *process = new QProcess(this);
+            QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+            environment.insert(QStringLiteral("WAYLAND_DISPLAY"), QStringLiteral("imira-comp-0"));
+            environment.insert(QStringLiteral("SAILDROID_WAYLAND_DISPLAY"), QStringLiteral("imira-comp-0"));
+            environment.insert(QStringLiteral("SAILDROID_PROJECTION"), QStringLiteral("1"));
+            environment.insert(QStringLiteral("SAILDROID_USE_ZYGOTE"), QStringLiteral("0"));
+            environment.insert(QStringLiteral("CARLIFE_APP_KEY"), appKey(app.id));
+            process->setProcessEnvironment(environment);
+            process->setProcessChannelMode(QProcess::ForwardedChannels);
+            m_renderers.insert(app.id, process);
+            connect(process, static_cast<void(QProcess::*)(int, QProcess::ExitStatus)>(&QProcess::finished),
+                    this, [this, process, app](int code, QProcess::ExitStatus) {
+                if (m_renderers.value(app.id) != process) {
+                    process->deleteLater();
+                    return;
+                }
+                m_renderers.remove(app.id);
+                m_appPids.remove(app.id);
+                m_hiddenApps.remove(app.id);
+                if (m_currentApp == app.id) { m_currentApp.clear(); emit currentAppChanged(); }
+                qInfo("carui: saildroid %s exited code=%d\n", qPrintable(app.saildroidPackage), code);
+                process->deleteLater();
+            });
+            connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, process, [process, app, launcher]() {
+                QProcess::execute(launcher, QStringList() << QStringLiteral("--package") << app.saildroidPackage << QStringLiteral("--close"));
+                if (!process->waitForFinished(1500)) {
+                    process->terminate();
+                    if (!process->waitForFinished(1000)) { process->kill(); process->waitForFinished(500); }
+                }
+            });
+            QStringList args;
+            args << QStringLiteral("--package") << app.saildroidPackage
+                 << QStringLiteral("--wayland-display") << QStringLiteral("imira-comp-0")
+                 << QStringLiteral("--display-size") << sizeArg
+                 << QStringLiteral("--display-density") << densityArg;
+            process->start(launcher, args);
+            if (!process->waitForStarted(1500)) {
+                m_renderers.remove(app.id);
+                qInfo("carui: saildroid %s failed: %s\n", qPrintable(app.saildroidPackage), qPrintable(process->errorString()));
+                process->deleteLater();
+                return 0;
+            }
+            const qint64 pid = process->processId();
+            const QByteArray identity = publishAppIdentity(pid, app.id, false);
+            process->setProperty("sailplayIdentityPid", pid);
+            process->setProperty("sailplayIdentityBytes", identity);
+            qInfo("carui: saildroid %s launched pid=%lld size=%s\n",
+                  qPrintable(app.saildroidPackage), static_cast<long long>(pid), qPrintable(sizeArg));
+            return pid;
+        }
         if (!app.sdk.renderer()) return launchApp(app.id, app.exec);
         if (!m_projection || !QFileInfo(app.sdk.rendererExecutable).isExecutable()) return 0;
         QProcess *process = new QProcess(this);

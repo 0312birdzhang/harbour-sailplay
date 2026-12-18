@@ -147,6 +147,7 @@ Sailplay builds on and learns from the following projects:
 - [Imira](https://github.com/JimKnopfIoT/harbour-imira): virtual compositor, screen capture and convergence implementation; also a reference for PulseAudio latency handling.
 - [sailfish-weather](https://github.com/sailfishos/sailfish-weather): weather components and the Events view weather integration reference.
 - [zzmusic](https://github.com/ZeroX-S/zzmusic): a reference for music artwork handling.
+- [SailDroid](https://github.com/ZeroX-S/saidroid-next): Wayland-based Android application runtime used for projecting car-capable Android apps onto the virtual car display.
 - [Sailfish Connect](https://github.com/R1tschY/harbour-sailfishconnect): a reference for SailfishOS system integration.
 - [DiPlay](https://github.com/shihabal3amri/DiPlay): a CarPlay receiver used for interoperability testing and audio/input investigation.
 - The receiver-side references for instrument navigation, lane guidance and CarPlay view areas came from [mib2q-carplay-rgi](https://github.com/luka-dev/mib2q-carplay-rgi).
