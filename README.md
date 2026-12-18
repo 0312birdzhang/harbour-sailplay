@@ -152,6 +152,7 @@ Sailplay builds on and learns from the following projects:
 - [DiPlay](https://github.com/shihabal3amri/DiPlay): a CarPlay receiver used for interoperability testing and audio/input investigation.
 - The receiver-side references for instrument navigation, lane guidance and CarPlay view areas came from [mib2q-carplay-rgi](https://github.com/luka-dev/mib2q-carplay-rgi).
 - [CarDeck](https://github.com/shaonialife/cardeck): wireless CarPlay protocol notes, multi-vehicle iAP2/AirPlay/HID compatibility research and reference.
+- [HyperCar](https://github.com/fw867/hypercar): wireless CarPlay protocol reference for telephony audio fallback, RTCP sync/retransmit, QoS, auxiliary/cluster streams, IPv6 mDNS and iAP2 file transfer.
 - The Android Auto WPP, AAP, TLS and media implementation follows DiAuto's head-unit code. [DiAuto](https://github.com/shihabal3amri/DiAuto)
 - [Qt](https://www.qt.io/) and Sailfish Silica / Amber.Mpris: the application UI, Wayland compositor and music controls.
 - [x264](https://www.videolan.org/developers/x264.html): software H.264 video encoding.

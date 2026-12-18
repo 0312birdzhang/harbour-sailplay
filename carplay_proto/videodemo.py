@@ -145,7 +145,9 @@ class ScreenEncoder:
             header[6:8] = b'\x16\x01'
         return bytes(header)+avcc
 
-    def frame(self, nals, timestamp_ns, width, height):
+    def frame(self, nals, timestamp_ns, width, height, strip_inline_param_sets=False):
+        if strip_inline_param_sets:
+            nals = [n for n in nals if n and (n[0] & 31) not in (7, 8)]
         body = b''.join(struct.pack('>I',len(n))+n for n in nals)
         idr = any(n and (n[0] & 31) == 5 for n in nals)
         if self.encryption == 'aes-ctr':

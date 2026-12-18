@@ -25,9 +25,9 @@ class AacTests(unittest.TestCase):
         later = audio_sync_packet(1, 49024, 50048, 2500000000, first=False, epoch_offset_secs=epoch)
         self.assertEqual(len(first), 20)
         self.assertEqual(struct.unpack('>BBHIQI', first),
-                         (0x90, 0xd4, 0, 1024, ((epoch + 1) << 32) + (1 << 31), 2048))
+                         (0x90, 0xd4, 4, 1024, ((epoch + 1) << 32) + (1 << 31), 2048))
         self.assertEqual(struct.unpack('>BBHIQI', later),
-                         (0x80, 0xd4, 1, 49024, ((epoch + 2) << 32) + (1 << 31), 50048))
+                         (0x80, 0xd4, 4, 49024, ((epoch + 2) << 32) + (1 << 31), 50048))
     def test_real_encoder_adts_is_stripped_and_decodable(self):
         import shutil
         if not shutil.which('ffmpeg'):self.skipTest('ffmpeg unavailable')

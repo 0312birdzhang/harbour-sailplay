@@ -7,6 +7,7 @@ import threading
 
 SERVICE_NAME = (b'_carplay-ctrl', b'_tcp', b'local')
 MDNS_ADDR = ('224.0.0.251', 5353)
+MDNS_ADDR6 = ('ff02::fb', 5353, 0, 0)
 
 
 def _encode_name(labels):
@@ -23,7 +24,7 @@ def _encode_txt(entries):
 
 
 def build_ctrl_announcement(bt_address, port, ipv4_address, instance_name='sender',
-                            srcvers='950.7.1', ttl=120):
+                            srcvers='950.7.1', ttl=120, ipv6_address=None):
     """Build an mDNS response advertising _carplay-ctrl._tcp on a fixed TCP port."""
     inst_label = instance_name.encode('ascii', 'ignore') or b'sender'
     instance = (inst_label,) + SERVICE_NAME
@@ -45,6 +46,9 @@ def build_ctrl_announcement(bt_address, port, ipv4_address, instance_name='sende
     if ipv4_address:
         addr = ipaddress.IPv4Address(ipv4_address)
         records.append((host, 1, 0x8001, ttl, addr.packed))
+    if ipv6_address:
+        addr6 = ipaddress.IPv6Address(str(ipv6_address).split('%')[0])
+        records.append((host, 28, 0x8001, ttl, addr6.packed))
 
     header = struct.pack('!6H', 0, 0x8400, 0, len(records), 0, 0)
     body = bytearray()
@@ -58,9 +62,12 @@ def build_ctrl_announcement(bt_address, port, ipv4_address, instance_name='sende
 class CarPlayCtrlAdvertiser:
     """Fixed-port /ctrl-int/1/connect listener + _carplay-ctrl._tcp mDNS announcer."""
 
-    def __init__(self, bt_address, ipv4_address=None, on_invite=None, instance_name='sender'):
+    def __init__(self, bt_address, ipv4_address=None, on_invite=None, instance_name='sender',
+                 ipv6_address=None, interface=None):
         self.bt_address = str(bt_address or '00:00:00:00:00:00').upper()
         self.ipv4_address = ipv4_address
+        self.ipv6_address = ipv6_address
+        self.interface = interface
         self.on_invite = on_invite
         self.instance_name = instance_name
         self.invited_peers = []
@@ -79,6 +86,7 @@ class CarPlayCtrlAdvertiser:
         self.server.settimeout(0.5)
         self.port = self.server.getsockname()[1]
         self.mdns_sock = None
+        self.mdns_sock6 = None
         self.accept_thread = threading.Thread(target=self._accept_loop, daemon=True)
         self.announce_thread = None
 
@@ -92,20 +100,46 @@ class CarPlayCtrlAdvertiser:
                 sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF,
                                 socket.inet_aton(self.ipv4_address))
             self.mdns_sock = sock
-            self.announce_thread = threading.Thread(target=self._announce_loop, daemon=True)
-            self.announce_thread.start()
         except OSError:
             if self.mdns_sock is not None:
                 self.mdns_sock.close()
                 self.mdns_sock = None
+        if self.ipv6_address:
+            try:
+                sock6 = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+                sock6.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                sock6.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_MULTICAST_HOPS, 255)
+                if self.interface:
+                    sock6.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_MULTICAST_IF,
+                                     struct.pack('@I', socket.if_nametoindex(self.interface)))
+                self.mdns_sock6 = sock6
+            except OSError:
+                if self.mdns_sock6 is not None:
+                    self.mdns_sock6.close()
+                    self.mdns_sock6 = None
+        if self.mdns_sock is not None or self.mdns_sock6 is not None:
+            self.announce_thread = threading.Thread(target=self._announce_loop, daemon=True)
+            self.announce_thread.start()
 
     def _announce_loop(self):
         packet = build_ctrl_announcement(
-            self.bt_address, self.port, self.ipv4_address, instance_name=self.instance_name)
+            self.bt_address, self.port, self.ipv4_address,
+            instance_name=self.instance_name, ipv6_address=self.ipv6_address)
         while not self.stop.is_set():
-            try:
-                self.mdns_sock.sendto(packet, MDNS_ADDR)
-            except OSError:
+            if self.mdns_sock is not None:
+                try:
+                    self.mdns_sock.sendto(packet, MDNS_ADDR)
+                except OSError:
+                    self.mdns_sock.close()
+                    self.mdns_sock = None
+            if self.mdns_sock6 is not None:
+                try:
+                    scope = socket.if_nametoindex(self.interface) if self.interface else 0
+                    self.mdns_sock6.sendto(packet, ('ff02::fb', 5353, 0, scope))
+                except OSError:
+                    self.mdns_sock6.close()
+                    self.mdns_sock6 = None
+            if self.mdns_sock is None and self.mdns_sock6 is None:
                 return
             if self.stop.wait(2.0):
                 return
@@ -146,6 +180,11 @@ class CarPlayCtrlAdvertiser:
         if self.mdns_sock is not None:
             try:
                 self.mdns_sock.close()
+            except OSError:
+                pass
+        if self.mdns_sock6 is not None:
+            try:
+                self.mdns_sock6.close()
             except OSError:
                 pass
         if self.accept_thread.is_alive():

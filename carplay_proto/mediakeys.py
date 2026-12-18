@@ -131,3 +131,60 @@ class MediaKeys:
                 self.call('PausePlaying')
             try:os.unlink(MARKER)
             except FileNotFoundError:pass
+
+
+class TouchpadSwipeTracker:
+    """Convert Digitizers Touch Pad (page 0x0D, usage 0x05) swipes into d-pad directions.
+
+    Records touch origin per (device_uuid, report_id), emits at most one
+    direction ('up', 'down', 'left', 'right') per contact once movement exceeds
+    threshold, and resets on release or explicit screen-ownership reset.
+    """
+
+    def __init__(self, threshold=40):
+        self.threshold = max(1, int(threshold))
+        self._contacts = {}
+
+    def reset(self):
+        self._contacts.clear()
+
+    def update(self, device_uuid, report_id, touching, x, y):
+        key = (device_uuid, report_id)
+        if not touching:
+            self._contacts.pop(key, None)
+            return None
+        state = self._contacts.get(key)
+        if state is None:
+            self._contacts[key] = {'x0': x, 'y0': y, 'emitted': False}
+            return None
+        if state['emitted']:
+            return None
+        dx = x - state['x0']
+        dy = y - state['y0']
+        if abs(dx) < self.threshold and abs(dy) < self.threshold:
+            return None
+        state['emitted'] = True
+        if abs(dx) >= abs(dy):
+            return 'right' if dx > 0 else 'left'
+        return 'down' if dy > 0 else 'up'
+
+
+class PlayPauseDeduplicator:
+    """Suppress duplicate combined play/pause (0xCD/0xE2) across AirPlay and iAP2 transports."""
+
+    def __init__(self, window_s=0.18, clock=time.monotonic):
+        self.window_s = float(window_s)
+        self.clock = clock
+        self._last_at = None
+        self._last_source = None
+
+    def allow(self, source):
+        now = self.clock()
+        if (self._last_at is not None
+                and source != self._last_source
+                and (now - self._last_at) < self.window_s):
+            return False
+        self._last_at = now
+        self._last_source = source
+        return True
+

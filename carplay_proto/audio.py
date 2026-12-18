@@ -13,6 +13,7 @@ import time
 from . import crypto
 from .airplaytiming import ntp_epoch_offset, ntp_timestamp
 from .nativecrypto import NativeChaCha
+from .qos import DSCP_CS4_TOS, apply_dscp
 
 # Receiver protocol compatibility build, not the Sailfish OS release.
 # The HSAE receiver compares 13A1 against this %d%c%d value to choose
@@ -36,15 +37,44 @@ def audio_compat_build(path='/home/defaultuser/.config/sailplay/projection.ini')
 
 
 def audio_sync_packet(seq, current_ts, next_ts, timestamp_ns, first=False, epoch_offset_secs=0):
-    """Build a 20-byte AirPlay RTCP audio sync packet (PT=84, M=1 -> 0xD4)."""
+    """Build a 20-byte AirPlay RTCP audio sync packet (PT=84, M=1 -> 0xD4, length=4)."""
+    del seq  # Retained in signature for backwards compatibility; RTCP length is always 4 (20 bytes).
     ntp_val = ntp_timestamp(timestamp_ns, epoch_offset_secs)
     return struct.pack('>BBHIQI',
                        0x90 if first else 0x80,
                        0xd4,
-                       seq & 0xffff,
+                       0x0004,
                        current_ts & 0xffffffff,
                        ntp_val,
                        next_ts & 0xffffffff)
+
+
+def audio_retransmit_miss_packet(seq):
+    """Build an 8-byte RTCP 0xD6 futile/miss response carrying the requested sequence number."""
+    return struct.pack('>BBHHH', 0x80, 0xd6, 1, seq & 0xffff, 0)
+
+
+def audio_latency_ms(info, stream_type, audio_type='media', default_ms=200):
+    """Resolve output latency in ms from /info.audioLatencies, avoiding 0ms queue bugs."""
+    latencies = info.get('audioLatencies') if isinstance(info, dict) else None
+    if isinstance(latencies, list):
+        for entry in latencies:
+            if not isinstance(entry, dict):
+                continue
+            try:
+                if int(entry.get('type', -1)) != int(stream_type):
+                    continue
+            except (TypeError, ValueError):
+                continue
+            entry_role = entry.get('audioType')
+            if entry_role is not None and isinstance(entry_role, str) and entry_role.lower() != audio_type.lower():
+                continue
+            raw_us = entry.get('outputLatencyMicros')
+            if isinstance(raw_us, (int, float)) and raw_us > 0:
+                ms = int(round(raw_us / 1000.0))
+                if ms > 0:
+                    return ms
+    return default_ms
 
 
 def parse_retransmit_request(packet):
@@ -179,7 +209,9 @@ class AudioSender:
         self.epoch_offset_secs=ntp_epoch_offset() if epoch_offset_secs is None else epoch_offset_secs
         try:
             local=list(tcp.getsockname());local[1]=0;self.sock.bind(tuple(local));self.sock.settimeout(.5)
+            apply_dscp(self.sock, DSCP_CS4_TOS)
             self.control=socket.socket(tcp.family,socket.SOCK_DGRAM);self.control.bind(tuple(local));self.control.settimeout(.5)
+            apply_dscp(self.control, DSCP_CS4_TOS)
             self.stream_id=int.from_bytes(os.urandom(7),'big') or 1
             self.encoder=AudioEncoder(shared,self.stream_id)
         except Exception:
@@ -192,15 +224,17 @@ class AudioSender:
         self.receiver_info=info
         self.shared=shared;self.send_lock=threading.Lock()
     def description(self):
-        return {'type':102 if self.aac else 100,'streamConnectionID':self.stream_id,'audioFormat':self.audio_format,'audioType':'media',
-                'audioLatencyMs':1000 if self.aac else 100,'ct':4 if self.aac else 1,'sr':self.sample_rate,'ch':2,'input':False,'controlPort':self.control.getsockname()[1],
+        kind = 102 if self.aac else 100
+        latency = audio_latency_ms(self.receiver_info, kind, 'media', default_ms=1000 if self.aac else 200)
+        return {'type':kind,'streamConnectionID':self.stream_id,'audioFormat':self.audio_format,'audioType':'media',
+                'audioLatencyMs':latency,'ct':4 if self.aac else 1,'sr':self.sample_rate,'ch':2,'input':False,'controlPort':self.control.getsockname()[1],
                 'spf':1024 if self.aac else 352}
     def _start_control_reader(self):
         def run_control():
             resends = 0
             while not self.stop.is_set():
                 try:
-                    data, _ = self.control.recvfrom(256)
+                    data, peer = self.control.recvfrom(256)
                 except socket.timeout:
                     continue
                 except OSError:
@@ -210,6 +244,10 @@ class AudioSender:
                     continue
                 cached = self.resend_cache.get(seq)
                 if cached is None:
+                    try:
+                        self.control.sendto(audio_retransmit_miss_packet(seq), peer)
+                    except OSError:
+                        pass
                     continue
                 with self.send_lock:
                     if not self.torn_down:

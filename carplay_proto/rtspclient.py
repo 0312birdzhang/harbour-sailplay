@@ -1,9 +1,37 @@
 """Bounded plain RTSP transport for initial AirPlay discovery."""
 import errno
 import logging
+import plistlib
 import socket
 import threading
 import time
+
+
+def classify_incoming_teardown(body):
+    """Classify an incoming RTSP TEARDOWN body per HyperCar rtsp.rs.
+
+    Distinguishes:
+    - ('whole_session', []) for an empty request body
+    - ('empty_streams', []) for a binary plist containing an empty streams list
+      (must not be treated blindly as a full-session disconnect)
+    - ('streams', streams_list) for stream-specific teardown requests
+    """
+    if not body:
+        return 'whole_session', []
+    try:
+        parsed = plistlib.loads(body)
+    except Exception:
+        return 'unknown', []
+    if not isinstance(parsed, dict):
+        return 'unknown', []
+    streams = parsed.get('streams')
+    if streams is None:
+        return 'whole_session', []
+    if isinstance(streams, list):
+        if not streams:
+            return 'empty_streams', []
+        return 'streams', streams
+    return 'unknown', []
 
 
 class RTSPClient:

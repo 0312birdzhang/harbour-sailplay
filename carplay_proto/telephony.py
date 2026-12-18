@@ -3,6 +3,7 @@ import array
 import atexit
 import copy
 import ctypes
+import math
 import os
 import plistlib
 import select
@@ -17,18 +18,29 @@ import time
 from . import crypto
 from .nativecrypto import NativeChaCha
 from .networkdbus import network_interface, network_object
+from .qos import DSCP_CS6_TOS, apply_dscp
 
 VOICE_MANAGER = 'org.nemomobile.voicecall.VoiceCallManager'
 ROUTE_MANAGER = 'org.nemomobile.Route.Manager'
 ROUTE_PATH = '/org/nemomobile/Route/Manager'
 VOICECALL_RECORD = 'voicecallrecord'
 
-# CarPlay audioFormat bitmask entries for mono 16-bit PCM telephony streams.
+# CarPlay audioFormat bitmask entries for 16-bit PCM telephony streams:
+# (bitmask, sample_rate, spf, channels)
 TELEPHONY_CANDIDATES = (
-    (0x00000010, 16000, 320),  # 16 kHz mono, 20 ms/packet
-    (0x00000040, 24000, 480),  # 24 kHz mono, 20 ms/packet
-    (0x00000004, 8000, 160),   # 8 kHz mono, 20 ms/packet
+    (0x00000010, 16000, 320, 1),   # 16 kHz mono, 20 ms/packet
+    (0x00000040, 24000, 480, 1),   # 24 kHz mono, 20 ms/packet
+    (0x00000004, 8000, 160, 1),    # 8 kHz mono, 20 ms/packet
+    (0x00008000, 48000, 352, 2),   # 48 kHz stereo PCM fallback
+    (0x00000800, 44100, 352, 2),   # 44.1 kHz stereo PCM fallback
 )
+
+ALERT_CANDIDATES = (
+    (0x00008000, 48000, 352, 2),   # 48 kHz stereo PCM
+    (0x00000800, 44100, 352, 2),   # 44.1 kHz stereo PCM
+)
+
+SETUP_FALLBACK_STATUSES = (400, 451, 461)
 
 
 def _has_hal_call_audio():
@@ -145,18 +157,84 @@ class _PhoneSpeakerMute:
             self.log('Telephony phone speaker restored controls={}'.format(saved))
 
 
-def telephony_format(info):
-    """Select a bidirectional mono 16-bit PCM telephony format advertised by the HU."""
-    for entry in info.get('audioFormats', []):
-        if int(entry.get('type', 0)) != 100 or entry.get('audioType') != 'telephony':
-            continue
-        in_mask = int(entry.get('audioInputFormats', 0))
-        out_mask = int(entry.get('audioOutputFormats', 0))
-        both = in_mask & out_mask
-        for bit, sample_rate, spf in TELEPHONY_CANDIDATES:
-            if both & bit:
-                return {'audioFormat': bit, 'sr': sample_rate, 'ch': 1, 'spf': spf}
+def _audio_type_bucket(entry, target):
+    raw = entry.get('audioType')
+    if raw is None:
+        return 2  # compatibility (omitted audioType)
+    if not isinstance(raw, str) or not raw:
+        return None
+    low = raw.lower()
+    if low == target.lower():
+        return 0
+    if low == 'default':
+        return 1
     return None
+
+
+def telephony_formats(info):
+    """Return ordered bidirectional PCM telephony candidates (telephony -> default -> compatibility)."""
+    buckets = {0: [], 1: [], 2: []}
+    for entry in info.get('audioFormats', []):
+        if not isinstance(entry, dict) or int(entry.get('type', 0)) != 100:
+            continue
+        bucket = _audio_type_bucket(entry, 'telephony')
+        if bucket is not None:
+            buckets[bucket].append(entry)
+    candidates = []
+    seen = set()
+    for b in (0, 1, 2):
+        entries = buckets[b]
+        if not entries:
+            continue
+        for entry in entries:
+            in_mask = int(entry.get('audioInputFormats', 0) or 0)
+            out_mask = int(entry.get('audioOutputFormats', 0) or 0)
+            both = in_mask & out_mask
+            for bit, sample_rate, spf, ch in TELEPHONY_CANDIDATES:
+                if (both & bit) and bit not in seen:
+                    seen.add(bit)
+                    candidates.append({'audioFormat': bit, 'sr': sample_rate, 'ch': ch, 'spf': spf})
+        if candidates:
+            break
+    return candidates
+
+
+def telephony_format(info):
+    """Select the primary bidirectional PCM telephony format advertised by the HU."""
+    candidates = telephony_formats(info)
+    return candidates[0] if candidates else None
+
+
+def alert_format(info):
+    """Select output-only PCM alert ringtone format (alert -> default -> compatibility)."""
+    buckets = {0: [], 1: [], 2: []}
+    for entry in info.get('audioFormats', []):
+        if not isinstance(entry, dict) or int(entry.get('type', 0)) != 100:
+            continue
+        bucket = _audio_type_bucket(entry, 'alert')
+        if bucket is not None:
+            buckets[bucket].append(entry)
+    for b in (0, 1, 2):
+        for entry in buckets[b]:
+            out_mask = int(entry.get('audioOutputFormats', 0) or 0)
+            for bit, sample_rate, spf, ch in ALERT_CANDIDATES:
+                if out_mask & bit:
+                    return {'audioFormat': bit, 'sr': sample_rate, 'ch': ch, 'spf': spf}
+    return None
+
+
+def synthesize_ring_pcm(sample_rate=48000, channels=2, duration_ms=200, freq1=440.0, freq2=480.0, amplitude=8000):
+    """Synthesize dual-tone ringtone PCM16 little-endian samples."""
+    frames = max(1, int(sample_rate * duration_ms // 1000))
+    out = array.array('h')
+    two_pi = 2.0 * math.pi
+    for i in range(frames):
+        t = i / float(sample_rate)
+        sample = int(amplitude * 0.5 * (math.sin(two_pi * freq1 * t) + math.sin(two_pi * freq2 * t)))
+        sample = max(-32768, min(32767, sample))
+        for _ in range(channels):
+            out.append(sample)
+    return out.tobytes()
 
 
 class TelephonyCipher:
@@ -171,15 +249,36 @@ class TelephonyCipher:
         self.counter = 0
         self.sequence = 0
         self.timestamp = 0
+        self._rx_max_nonce = -1
+        self._rx_replay_mask = 0
 
-    def seal_pcm(self, pcm_le, payload_type=100):
-        if len(pcm_le) % 2:
-            raise ValueError('unaligned mono PCM')
+    def _check_and_record_replay(self, nonce_val):
+        if self._rx_max_nonce < 0:
+            self._rx_max_nonce = nonce_val
+            self._rx_replay_mask = 1
+            return
+        if nonce_val > self._rx_max_nonce:
+            shift = nonce_val - self._rx_max_nonce
+            if shift >= 64:
+                self._rx_replay_mask = 1
+            else:
+                self._rx_replay_mask = ((self._rx_replay_mask << shift) | 1) & ((1 << 64) - 1)
+            self._rx_max_nonce = nonce_val
+            return
+        delta = self._rx_max_nonce - nonce_val
+        if delta >= 64 or (self._rx_replay_mask & (1 << delta)):
+            raise ValueError('telephony RTP replay detected')
+        self._rx_replay_mask |= (1 << delta)
+
+    def seal_pcm(self, pcm_le, payload_type=100, channels=1):
+        frame_bytes = 2 * channels
+        if len(pcm_le) % frame_bytes:
+            raise ValueError('unaligned telephony PCM')
         samples = array.array('h')
         samples.frombytes(pcm_le)
         if sys.byteorder == 'little':
             samples.byteswap()
-        sample_count = len(pcm_le) // 2
+        sample_count = len(pcm_le) // frame_bytes
         header = struct.pack('>BBHII', 128, payload_type, self.sequence, self.timestamp, 0)
         nonce = self.counter.to_bytes(8, 'little')
         payload = self.tx_cipher.seal(bytes(4) + nonce, samples.tobytes(), header[4:12])
@@ -191,10 +290,25 @@ class TelephonyCipher:
     def open_packet(self, packet):
         if len(packet) < 12 + 16 + 8:
             raise ValueError('telephony RTP packet too short')
+        v_p_x_cc = packet[0]
+        if (v_p_x_cc & 0xc0) != 0x80:
+            raise ValueError('invalid telephony RTP version')
+        csrc_count = v_p_x_cc & 0x0f
+        hdr_len = 12 + csrc_count * 4
+        if v_p_x_cc & 0x10:
+            if len(packet) < hdr_len + 4 + 16 + 8:
+                raise ValueError('telephony RTP extension header truncated')
+            ext_words = struct.unpack('>H', packet[hdr_len + 2:hdr_len + 4])[0]
+            hdr_len += 4 + ext_words * 4
+        if len(packet) < hdr_len + 16 + 8:
+            raise ValueError('telephony RTP payload truncated')
         header = packet[:12]
         nonce = packet[-8:]
-        sealed = packet[12:-8]
+        sealed = packet[hdr_len:-8]
+        nonce_val = int.from_bytes(nonce, 'little')
+        # Authenticate before updating replay window.
         pcm_be = self.rx_cipher.open(bytes(4) + nonce, sealed, header[4:12])
+        self._check_and_record_replay(nonce_val)
         if len(pcm_be) % 2:
             raise ValueError('unaligned decrypted mono PCM')
         samples = array.array('h')
@@ -218,8 +332,10 @@ class TelephonyAudioStream:
             local[1] = 0
             self.sock.bind(tuple(local))
             self.sock.settimeout(0.5)
+            apply_dscp(self.sock, DSCP_CS6_TOS)
             self.control = socket.socket(tcp.family, socket.SOCK_DGRAM)
             self.control.bind(tuple(local))
+            apply_dscp(self.control, DSCP_CS6_TOS)
             self.stream_id = int.from_bytes(os.urandom(7), 'big') or 1
             self.cipher = TelephonyCipher(shared, self.stream_id)
         except Exception:
@@ -240,21 +356,27 @@ class TelephonyAudioStream:
         self.rx_errors = 0
         self.speaker_mute = None
 
-    def description(self):
-        return {
+    def description(self, profile='full'):
+        desc = {
             'type': 100,
             'streamConnectionID': self.stream_id,
             'audioFormat': self.fmt['audioFormat'],
             'audioType': 'telephony',
             'audioLatencyMs': 80,
-            'ct': 1,
-            'sr': self.fmt['sr'],
             'ch': self.fmt['ch'],
             'input': True,
             'dataPort': self.sock.getsockname()[1],
-            'controlPort': self.control.getsockname()[1],
-            'spf': self.fmt['spf'],
         }
+        if profile == 'full':
+            desc['controlPort'] = self.control.getsockname()[1]
+            desc['ct'] = 1
+            desc['sr'] = self.fmt['sr']
+            desc['spf'] = self.fmt['spf']
+        elif profile == 'no_control_port':
+            desc['ct'] = 1
+            desc['sr'] = self.fmt['sr']
+            desc['spf'] = self.fmt['spf']
+        return desc
 
     def start(self, response, peer, spawn_bridge=True):
         if int(response.get('streamConnectionID', self.stream_id)) != self.stream_id:
@@ -461,7 +583,8 @@ class TelephonyCallRouter:
                  media_audio=None, log=print, spawn_bridge=True):
         self.client = client
         self.shared = shared
-        self.fmt = telephony_format(info)
+        self.candidates = telephony_formats(info)
+        self.fmt = self.candidates[0] if self.candidates else None
         self.modes = modes
         self.mode_lock = mode_lock
         self.mode_revision = mode_revision
@@ -524,21 +647,37 @@ class TelephonyCallRouter:
         if not _has_hal_call_audio():
             self._set_voicecall_record(True)
         self._set_phone_call_mode(True)
-        stream = TelephonyAudioStream(self.client, self.shared, self.fmt, log=self.log)
+        stream = None
         try:
-            status, _, body = self.client.request(
-                'SETUP', '/setup',
-                plistlib.dumps({'streams': [stream.description()]}, fmt=plistlib.FMT_BINARY),
-                {'Content-Type': 'application/x-apple-binary-plist'})
-            self.log('Telephony SETUP status={}'.format(status))
-            if status != 200:
-                raise RuntimeError('telephony SETUP rejected status={}'.format(status))
-            response = next(s for s in plistlib.loads(body)['streams'] if s['type'] == 100)
+            response = None
+            candidates = getattr(self, 'candidates', None) or ([self.fmt] if self.fmt else [])
+            for fmt in candidates:
+                stream = TelephonyAudioStream(self.client, self.shared, fmt, log=self.log)
+                for profile in ('full', 'no_control_port', 'minimal'):
+                    status, _, body = self.client.request(
+                        'SETUP', '/setup',
+                        plistlib.dumps({'streams': [stream.description(profile=profile)]}, fmt=plistlib.FMT_BINARY),
+                        {'Content-Type': 'application/x-apple-binary-plist'})
+                    self.log('Telephony SETUP format=0x{:x} profile={} status={}'.format(
+                        fmt['audioFormat'], profile, status))
+                    if status == 200:
+                        response = next(s for s in plistlib.loads(body)['streams'] if s['type'] == 100)
+                        self.fmt = fmt
+                        break
+                    if status not in SETUP_FALLBACK_STATUSES:
+                        raise RuntimeError('telephony SETUP rejected status={}'.format(status))
+                if response is not None:
+                    break
+                stream.close(client=None)
+                stream = None
+            if response is None or stream is None:
+                raise RuntimeError('telephony SETUP rejected across all formats/profiles')
             stream.start(response, self.client.sock.sock.getpeername(), spawn_bridge=self.spawn_bridge)
             self.stream = stream
         except Exception as error:
             self.log('Telephony start failed: {} {}'.format(type(error).__name__, error))
-            stream.close(client=None)
+            if stream is not None:
+                stream.close(client=None)
             self._set_voicecall_record(False)
             self._set_phone_call_mode(False)
             self._resume_media()
@@ -621,3 +760,88 @@ class TelephonyCallRouter:
         self.stop.set()
         if self.thread is not None:
             self.thread.join(5)
+
+
+class AlertToneStream:
+    """Output-only type=100 alert ringtone stream (does not claim microphone)."""
+
+    def __init__(self, client, shared, fmt, log=print):
+        self.client = client
+        self.fmt = dict(fmt)
+        self.log = log
+        tcp = client.sock.sock
+        self.sock = socket.socket(tcp.family, socket.SOCK_DGRAM)
+        try:
+            local = list(tcp.getsockname())
+            local[1] = 0
+            self.sock.bind(tuple(local))
+            self.sock.settimeout(0.5)
+            apply_dscp(self.sock, DSCP_CS6_TOS)
+            self.stream_id = int.from_bytes(os.urandom(7), 'big') or 1
+            self.cipher = TelephonyCipher(shared, self.stream_id)
+        except Exception:
+            self.sock.close()
+            raise
+        self.active = False
+
+    def description(self):
+        return {
+            'type': 100,
+            'streamConnectionID': self.stream_id,
+            'audioFormat': self.fmt['audioFormat'],
+            'audioType': 'alert',
+            'audioLatencyMs': 100,
+            'ct': 1,
+            'sr': self.fmt['sr'],
+            'ch': self.fmt['ch'],
+            'input': False,
+            'spf': self.fmt['spf'],
+        }
+
+    def start(self, peer):
+        status, _, body = self.client.request(
+            'SETUP', '/setup',
+            plistlib.dumps({'streams': [self.description()]}, fmt=plistlib.FMT_BINARY),
+            {'Content-Type': 'application/x-apple-binary-plist'})
+        if status != 200:
+            raise RuntimeError('alert SETUP rejected status={}'.format(status))
+        response = next(s for s in plistlib.loads(body)['streams'] if s['type'] == 100)
+        dest = list(peer)
+        dest[1] = int(response['dataPort'])
+        self.sock.connect(tuple(dest))
+        self.active = True
+        return response
+
+    def send_burst(self, duration_ms=200):
+        """Send one synthesized dual-tone ring burst split into spf-sized RTP packets."""
+        if not self.active:
+            return 0
+        pcm = synthesize_ring_pcm(self.fmt['sr'], self.fmt['ch'], duration_ms=duration_ms)
+        step = self.fmt['spf'] * self.fmt['ch'] * 2
+        sent = 0
+        for offset in range(0, len(pcm), step):
+            chunk = pcm[offset:offset + step]
+            if len(chunk) < step:
+                chunk = chunk + bytes(step - len(chunk))
+            self.sock.send(self.cipher.seal_pcm(chunk, payload_type=100, channels=self.fmt['ch']))
+            sent += 1
+        return sent
+
+    def close(self):
+        try:
+            if self.active:
+                self.client.request(
+                    'TEARDOWN', '/',
+                    plistlib.dumps(
+                        {'streams': [{'type': 100, 'streamConnectionID': self.stream_id}]},
+                        fmt=plistlib.FMT_BINARY),
+                    {'Content-Type': 'application/x-apple-binary-plist'})
+        except Exception:
+            pass
+        finally:
+            self.active = False
+            try:
+                self.sock.close()
+            except OSError:
+                pass
+

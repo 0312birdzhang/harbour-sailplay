@@ -3,6 +3,7 @@ import socket
 import struct
 import threading
 import time
+from .qos import DSCP_CS6_TOS, apply_dscp
 
 
 NTP_EPOCH_OFFSET = 2208988800
@@ -50,6 +51,7 @@ class TimingServer:
         self.sock = socket.socket(tcp_socket.family, socket.SOCK_DGRAM)
         self.sock.bind(tuple(local))
         self.sock.settimeout(0.2)
+        apply_dscp(self.sock, DSCP_CS6_TOS)
         self.port = self.sock.getsockname()[1]
         self.epoch_offset_secs = ntp_epoch_offset()
         self.stop = threading.Event()
