@@ -738,6 +738,66 @@ Start music on your phone</source>
     <message><source>Incoming</source><translation>撥入</translation></message>
     <message><source>Outgoing</source><translation>撥出</translation></message>
     <message><source>Duration %1</source><translation>時長 %1</translation></message>
+    <message>
+      <source>Check for updates</source>
+      <translation>檢查更新</translation>
+    </message>
+    <message>
+      <source>Checking for updates...</source>
+      <translation>正在檢查更新…</translation>
+    </message>
+    <message>
+      <source>No updates available</source>
+      <translation>暫無新版本</translation>
+    </message>
+    <message>
+      <source>Could not check for updates (HTTP %1)</source>
+      <translation>檢查更新失敗（HTTP %1）</translation>
+    </message>
+    <message>
+      <source>Could not parse update response</source>
+      <translation>無法解析更新資訊</translation>
+    </message>
+    <message>
+      <source>Update check timed out</source>
+      <translation>檢查更新逾時</translation>
+    </message>
+    <message>
+      <source>Update available</source>
+      <translation>發現新版本</translation>
+    </message>
+    <message>
+      <source>New version</source>
+      <translation>最新版本</translation>
+    </message>
+    <message>
+      <source>Current version</source>
+      <translation>目前版本</translation>
+    </message>
+    <message>
+      <source>Release notes</source>
+      <translation>更新內容</translation>
+    </message>
+    <message>
+      <source>No release notes provided.</source>
+      <translation>暫無更新說明。</translation>
+    </message>
+    <message>
+      <source>Download</source>
+      <translation>下載位址</translation>
+    </message>
+    <message>
+      <source>Download in browser</source>
+      <translation>用瀏覽器下載</translation>
+    </message>
+    <message>
+      <source>Open in browser</source>
+      <translation>用瀏覽器開啟</translation>
+    </message>
+    <message>
+      <source>View release page</source>
+      <translation>檢視發佈頁面</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

@@ -5,3 +5,4 @@ TARGET = carui
 SOURCES += main.cpp navigationhost.cpp musichost.cpp contenthost.cpp mapcanvas.cpp diagnosticslogging.cpp
 HEADERS += navigationhost.h musichost.h contenthost.h mapcanvas.h diagnosticslogging.h themesettings.h themeschedule.h dashboardweather.h inputdismissal.h
 include(../../sdk/qt/sailplay-sdk.pri)
+LIBS += -lz

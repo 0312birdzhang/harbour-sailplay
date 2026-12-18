@@ -738,6 +738,66 @@ Start music on your phone</source>
     <message><source>Incoming</source><translation>Входящий</translation></message>
     <message><source>Outgoing</source><translation>Исходящий</translation></message>
     <message><source>Duration %1</source><translation>Длительность %1</translation></message>
+    <message>
+      <source>Check for updates</source>
+      <translation>Проверить обновления</translation>
+    </message>
+    <message>
+      <source>Checking for updates...</source>
+      <translation>Проверка обновлений…</translation>
+    </message>
+    <message>
+      <source>No updates available</source>
+      <translation>Обновлений нет</translation>
+    </message>
+    <message>
+      <source>Could not check for updates (HTTP %1)</source>
+      <translation>Не удалось проверить обновления (HTTP %1)</translation>
+    </message>
+    <message>
+      <source>Could not parse update response</source>
+      <translation>Не удалось разобрать ответ об обновлении</translation>
+    </message>
+    <message>
+      <source>Update check timed out</source>
+      <translation>Превышено время ожидания проверки</translation>
+    </message>
+    <message>
+      <source>Update available</source>
+      <translation>Доступно обновление</translation>
+    </message>
+    <message>
+      <source>New version</source>
+      <translation>Новая версия</translation>
+    </message>
+    <message>
+      <source>Current version</source>
+      <translation>Текущая версия</translation>
+    </message>
+    <message>
+      <source>Release notes</source>
+      <translation>Список изменений</translation>
+    </message>
+    <message>
+      <source>No release notes provided.</source>
+      <translation>Описание изменений отсутствует.</translation>
+    </message>
+    <message>
+      <source>Download</source>
+      <translation>Загрузка</translation>
+    </message>
+    <message>
+      <source>Download in browser</source>
+      <translation>Скачать в браузере</translation>
+    </message>
+    <message>
+      <source>Open in browser</source>
+      <translation>Открыть в браузере</translation>
+    </message>
+    <message>
+      <source>View release page</source>
+      <translation>Открыть страницу релиза</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

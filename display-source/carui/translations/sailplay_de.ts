@@ -738,6 +738,66 @@ Musik auf dem Telefon starten</translation>
     <message><source>Incoming</source><translation>Eingehend</translation></message>
     <message><source>Outgoing</source><translation>Ausgehend</translation></message>
     <message><source>Duration %1</source><translation>Dauer %1</translation></message>
+    <message>
+      <source>Check for updates</source>
+      <translation>Nach Updates suchen</translation>
+    </message>
+    <message>
+      <source>Checking for updates...</source>
+      <translation>Suche nach Updates…</translation>
+    </message>
+    <message>
+      <source>No updates available</source>
+      <translation>Keine Updates verfügbar</translation>
+    </message>
+    <message>
+      <source>Could not check for updates (HTTP %1)</source>
+      <translation>Update-Prüfung fehlgeschlagen (HTTP %1)</translation>
+    </message>
+    <message>
+      <source>Could not parse update response</source>
+      <translation>Update-Antwort konnte nicht gelesen werden</translation>
+    </message>
+    <message>
+      <source>Update check timed out</source>
+      <translation>Zeitüberschreitung bei der Update-Prüfung</translation>
+    </message>
+    <message>
+      <source>Update available</source>
+      <translation>Update verfügbar</translation>
+    </message>
+    <message>
+      <source>New version</source>
+      <translation>Neue Version</translation>
+    </message>
+    <message>
+      <source>Current version</source>
+      <translation>Aktuelle Version</translation>
+    </message>
+    <message>
+      <source>Release notes</source>
+      <translation>Versionshinweise</translation>
+    </message>
+    <message>
+      <source>No release notes provided.</source>
+      <translation>Keine Versionshinweise vorhanden.</translation>
+    </message>
+    <message>
+      <source>Download</source>
+      <translation>Download</translation>
+    </message>
+    <message>
+      <source>Download in browser</source>
+      <translation>Im Browser herunterladen</translation>
+    </message>
+    <message>
+      <source>Open in browser</source>
+      <translation>Im Browser öffnen</translation>
+    </message>
+    <message>
+      <source>View release page</source>
+      <translation>Release-Seite anzeigen</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

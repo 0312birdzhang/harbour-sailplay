@@ -1,6 +1,6 @@
 Name: harbour-sailplay
 Version: 0.2.0
-Release: 3
+Release: 7
 Summary: SailfishOS wireless CarPlay and Android Auto phone with virtual display
 License: GPL-3.0-or-later
 Source0: %{name}-%{version}.tar.bz2
@@ -96,6 +96,7 @@ install -m 0644 display-source/carui/CarSettingsPanel.qml %{buildroot}/opt/sailp
 install -m 0644 display-source/carui/mobile-settings.qml %{buildroot}/opt/sailplay/carui/mobile-settings.qml
 install -m 0644 display-source/carui/ConnectionGuide.qml display-source/carui/ProjectionProtocolPicker.qml %{buildroot}/opt/sailplay/carui/
 install -m 0644 display-source/carui/AboutPage.qml %{buildroot}/opt/sailplay/carui/AboutPage.qml
+install -m 0644 display-source/carui/UpdatePage.qml %{buildroot}/opt/sailplay/carui/UpdatePage.qml
 install -m 0644 display-source/carui/AppSelectionPage.qml %{buildroot}/opt/sailplay/carui/AppSelectionPage.qml
 printf '%s\n' '%{version}-%{release}' > %{buildroot}/opt/sailplay/version
 mkdir -p %{buildroot}/opt/sailplay/carui/translations

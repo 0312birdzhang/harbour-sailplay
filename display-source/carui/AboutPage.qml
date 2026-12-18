@@ -7,8 +7,130 @@ Page {
     allowedOrientations: Orientation.All
     property int diagnosticTapCount: 0
     readonly property bool diagnosticsUnlocked: carController.loggingEnabled || diagnosticTapCount >= 10
+    property bool checkingUpdate: false
+    property string updateStatus: ""
+    property bool updateStatusIsError: false
+    property var activeUpdateXhr: null
+
+    Timer {
+        id: updateTimeoutTimer
+        interval: 15000
+        repeat: false
+        onTriggered: {
+            if (aboutPage.activeUpdateXhr) {
+                var req = aboutPage.activeUpdateXhr
+                aboutPage.activeUpdateXhr = null
+                req.onreadystatechange = null
+                req.abort()
+            }
+            aboutPage.checkingUpdate = false
+            aboutPage.updateStatusIsError = true
+            aboutPage.updateStatus = qsTranslate("Sailplay", "Update check timed out")
+        }
+    }
+
+    Component.onDestruction: {
+        updateTimeoutTimer.stop()
+        if (activeUpdateXhr) {
+            activeUpdateXhr.onreadystatechange = null
+            activeUpdateXhr.abort()
+            activeUpdateXhr = null
+        }
+    }
+
     function diagnosticTap() {
         diagnosticTapCount = Math.min(10, diagnosticTapCount + 1)
+    }
+
+    function parseVersionParts(raw) {
+        var cleaned = String(raw || "").trim().replace(/^[vV]/, "").split("-")[0]
+        var parts = cleaned.split(".")
+        var nums = []
+        for (var i = 0; i < parts.length; ++i) {
+            var n = parseInt(parts[i], 10)
+            nums.push(isNaN(n) ? 0 : n)
+        }
+        return nums
+    }
+
+    function compareVersions(latest, current) {
+        var a = parseVersionParts(latest)
+        var b = parseVersionParts(current)
+        var len = Math.max(a.length, b.length)
+        for (var i = 0; i < len; ++i) {
+            var av = i < a.length ? a[i] : 0
+            var bv = i < b.length ? b[i] : 0
+            if (av > bv) return 1
+            if (av < bv) return -1
+        }
+        return 0
+    }
+
+    function checkForUpdates() {
+        if (checkingUpdate)
+            return
+        checkingUpdate = true
+        updateStatusIsError = false
+        updateStatus = qsTranslate("Sailplay", "Checking for updates...")
+
+        var xhr = new XMLHttpRequest()
+        activeUpdateXhr = xhr
+        updateTimeoutTimer.restart()
+        xhr.open("GET", "https://api.github.com/repos/0312birdzhang/harbour-sailplay/releases/latest")
+        xhr.setRequestHeader("Accept", "application/vnd.github+json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return
+            if (activeUpdateXhr !== xhr)
+                return
+            activeUpdateXhr = null
+            updateTimeoutTimer.stop()
+            checkingUpdate = false
+            if (xhr.status === 404) {
+                updateStatusIsError = false
+                updateStatus = qsTranslate("Sailplay", "No updates available")
+                return
+            }
+            if (xhr.status !== 200) {
+                updateStatusIsError = true
+                updateStatus = qsTranslate("Sailplay", "Could not check for updates (HTTP %1)").arg(xhr.status)
+                return
+            }
+            try {
+                var data = JSON.parse(xhr.responseText)
+                var latestTag = data.tag_name || data.name || ""
+                if (!latestTag || compareVersions(latestTag, carController.packageVersion) <= 0) {
+                    updateStatusIsError = false
+                    updateStatus = qsTranslate("Sailplay", "No updates available")
+                    return
+                }
+                var downloadUrl = data.html_url || "https://github.com/0312birdzhang/harbour-sailplay/releases"
+                var downloadName = ""
+                if (data.assets && data.assets.length > 0) {
+                    for (var i = 0; i < data.assets.length; ++i) {
+                        var asset = data.assets[i]
+                        if (asset && asset.browser_download_url && String(asset.name || "").indexOf(".rpm") !== -1) {
+                            downloadUrl = asset.browser_download_url
+                            downloadName = asset.name || ""
+                            break
+                        }
+                    }
+                }
+                updateStatus = ""
+                pageStack.push(Qt.resolvedUrl("UpdatePage.qml"), {
+                    version: latestTag,
+                    currentVersion: carController.packageVersion,
+                    releaseNotes: data.body || "",
+                    downloadUrl: downloadUrl,
+                    downloadName: downloadName,
+                    releaseUrl: data.html_url || ""
+                })
+            } catch (e) {
+                updateStatusIsError = true
+                updateStatus = qsTranslate("Sailplay", "Could not parse update response")
+            }
+        }
+        xhr.send()
     }
     RemorsePopup { id: loggingRemorse }
     SilicaFlickable {
@@ -130,10 +252,32 @@ Page {
                 wrapMode: Text.WordWrap
                 text: qsTranslate("Sailplay", "Wireless CarPlay for SailfishOS. Projects a dedicated car interface over Bluetooth and Wi-Fi, with touch input, app launching and a map, weather and music dashboard.")
             }
-            Button {
+            Row {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTranslate("Sailplay", "Source code")
-                onClicked: Qt.openUrlExternally("https://github.com/0312birdzhang/harbour-sailplay")
+                spacing: Theme.paddingMedium
+                Button {
+                    preferredWidth: Theme.buttonWidthSmall
+                    text: qsTranslate("Sailplay", "Source code")
+                    onClicked: Qt.openUrlExternally("https://github.com/0312birdzhang/harbour-sailplay")
+                }
+                Button {
+                    objectName: "sailplayCheckUpdateButton"
+                    preferredWidth: Theme.buttonWidthSmall
+                    enabled: !aboutPage.checkingUpdate
+                    text: qsTranslate("Sailplay", "Check for updates")
+                    onClicked: aboutPage.checkForUpdates()
+                }
+            }
+            Label {
+                objectName: "sailplayUpdateStatus"
+                visible: aboutPage.updateStatus.length > 0
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.fontSizeSmall
+                color: aboutPage.updateStatusIsError ? Theme.errorColor : Theme.secondaryHighlightColor
+                text: aboutPage.updateStatus
             }
             Label {
                 x: Theme.horizontalPageMargin; width: parent.width - 2 * x
