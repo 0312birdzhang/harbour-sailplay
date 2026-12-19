@@ -42,9 +42,8 @@ Page {
         diagnosticTapCount = Math.min(10, diagnosticTapCount + 1)
     }
 
-    function parseVersionParts(raw) {
-        var cleaned = String(raw || "").trim().replace(/^[vV]/, "").split("-")[0]
-        var parts = cleaned.split(".")
+    function parseNumericParts(segment) {
+        var parts = String(segment || "").split(".")
         var nums = []
         for (var i = 0; i < parts.length; ++i) {
             var n = parseInt(parts[i], 10)
@@ -53,9 +52,19 @@ Page {
         return nums
     }
 
-    function compareVersions(latest, current) {
-        var a = parseVersionParts(latest)
-        var b = parseVersionParts(current)
+    function parseVersionParts(raw) {
+        var cleaned = String(raw || "").trim().replace(/^[vV]/, "")
+        var dashIndex = cleaned.indexOf("-")
+        var mainPart = dashIndex === -1 ? cleaned : cleaned.slice(0, dashIndex)
+        var releasePart = dashIndex === -1 ? "" : cleaned.slice(dashIndex + 1)
+        var release = /^\d+(\.\d+)*$/.test(releasePart) ? parseNumericParts(releasePart) : []
+        return {
+            main: parseNumericParts(mainPart),
+            release: release
+        }
+    }
+
+    function compareNumericParts(a, b) {
         var len = Math.max(a.length, b.length)
         for (var i = 0; i < len; ++i) {
             var av = i < a.length ? a[i] : 0
@@ -64,6 +73,14 @@ Page {
             if (av < bv) return -1
         }
         return 0
+    }
+
+    function compareVersions(latest, current) {
+        var a = parseVersionParts(latest)
+        var b = parseVersionParts(current)
+        var mainCmp = compareNumericParts(a.main, b.main)
+        if (mainCmp !== 0) return mainCmp
+        return compareNumericParts(a.release, b.release)
     }
 
     function checkForUpdates() {
