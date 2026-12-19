@@ -2,6 +2,7 @@
 #define SAILPLAY_PROVIDER_H
 
 #include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDBusVirtualObject>
 #include <QHash>
 #include <QSet>
@@ -65,8 +66,10 @@ private:
     struct Invocation {
         QString path;
         QString owner;
-        qulonglong requestId;
-        qulonglong expectedRevision;
+        qulonglong requestId = 0;
+        qulonglong expectedRevision = 0;
+        bool delayedReply = false;
+        QDBusMessage replyMessage;
     };
     struct Contract {
         QString xml;
@@ -84,6 +87,8 @@ private:
     bool finish(qulonglong invocation, const QVariantMap &result,
                 const QString &error, const QString &message);
     bool invoke(const QDBusMessage &message, const QDBusConnection &connection);
+    bool invokeContent(const QDBusMessage &message, const QDBusConnection &connection, bool search);
+    void cancelSessionPending(const QString &path, bool sendDisconnected);
 
     QDBusConnection m_bus;
     QDBusServiceWatcher *m_watcher;

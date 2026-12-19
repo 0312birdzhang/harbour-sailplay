@@ -330,6 +330,17 @@ int main(int argc, char **argv)
     const QString path = qdbus_cast<QDBusObjectPath>(reply.arguments().first()).path();
     reply = call(owner, path, "org.sailplay.Content1", "GetContent");
     CHECK(reply.signature() == "ta{sv}" && SailplayContent::validPage(SailplayContent::decode(reply.arguments()[1]).toMap()));
+    // Issue #20: Browse and Search delayed method replies return directly to the caller.
+    reply = call(owner, path, "org.sailplay.Content1", "Browse", {"library", uint(0), uint(50)});
+    CHECK(reply.type() == QDBusMessage::ReplyMessage && reply.signature() == "a{sv}");
+    CHECK(SailplayContent::validPage(SailplayContent::decode(qdbus_cast<QVariantMap>(reply.arguments().first()).value("content")).toMap()));
+    reply = call(owner, path, "org.sailplay.Content1", "Search", {"library", "Track 1", uint(0), uint(50)});
+    CHECK(reply.type() == QDBusMessage::ReplyMessage && reply.signature() == "a{sv}");
+    CHECK(SailplayContent::validPage(SailplayContent::decode(qdbus_cast<QVariantMap>(reply.arguments().first()).value("content")).toMap()));
+    reply = call(intruder, path, "org.sailplay.Content1", "Browse", {"library", uint(0), uint(50)});
+    CHECK(reply.errorName() == "org.sailplay.Error1.NotOwner");
+    reply = call(owner, path, "org.sailplay.Content1", "Browse", {"library", uint(0), uint(51)});
+    CHECK(reply.errorName() == "org.sailplay.Error1.InvalidArgument");
     reply = call(owner, path, "org.freedesktop.DBus.Properties", "GetAll", {"org.sailplay.Content1"});
     CHECK(reply.type() == QDBusMessage::ReplyMessage && qdbus_cast<QVariantMap>(reply.arguments().first()).isEmpty());
     reply = call(intruder, path, "org.sailplay.Content1", "GetContent");
@@ -366,5 +377,75 @@ int main(int argc, char **argv)
     host.close();
     CHECK(waitFor([&]() { return provider.sessionCount() == 0; }));
     provider.close();
+
+    // Issue #19: inactive host defers content requests; uncompleted requests time out and recover.
+    {
+        int browseCount = 0;
+        bool dropBrowse = false;
+        qulonglong ver = 1;
+        auto makeRoot = [&]() {
+            QVariantMap p = SailplayContent::page("root", "Resilience");
+            p["version"] = ver;
+            p["items"] = QVariantList{SailplayContent::item("side", "Side"), SailplayContent::item("folder", "Folder")};
+            return p;
+        };
+        auto stallBus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, "stall-provider");
+        SailplayProvider stallProvider(stallBus, "stall-content",
+            {{"content", makeRoot()}, {"contentPresentation", SailplayContent::presentation(QString(), false, "side")}},
+            {"content"});
+        stallProvider.setBroadcastSignals(true);
+        stallProvider.setActionHandler("content.browse", [&](qulonglong inv, const QVariantMap &params) {
+            ++browseCount;
+            if (dropBrowse) return; // intentionally never completed
+            QVariantMap p = SailplayContent::page(params.value("id").toString(), "Page");
+            p["version"] = ver;
+            p["offset"] = params.value("offset").toUInt();
+            stallProvider.complete(inv, {{"content", p}});
+        });
+        stallProvider.setActionHandler("content.search", [&](qulonglong inv, const QVariantMap &params) {
+            QVariantMap p = SailplayContent::page(params.value("id").toString(), "Search");
+            p["version"] = ver;
+            p["offset"] = params.value("offset").toUInt();
+            stallProvider.complete(inv, {{"content", p}});
+        });
+        CHECK(stallProvider.start() && stallBus.registerService("org.example.StallContent"));
+        SailplayApplication stallDecl;
+        stallDecl.valid = stallDecl.declared = true;
+        stallDecl.applicationId = "stall-content";
+        stallDecl.service = "org.example.StallContent";
+        stallDecl.path = "/org/sailplay/v1/App";
+        stallDecl.presentation = "template";
+        stallDecl.capabilities = QStringList{"content"};
+        SailplayContentHost stallHost;
+        stallHost.setRequestTimeoutMs(150);
+        stallHost.open(stallDecl, "Stall");
+        CHECK(waitFor([&]() { return stallHost.ready() && !stallHost.busy() && browseCount == 1; }));
+        // Go inactive, publish a new root -> must NOT send a browse while inactive.
+        stallHost.setActive(false);
+        CHECK(waitFor([&]() { return stallProvider.activeSessionCount() == 0; }));
+        ++ver;
+        CHECK(stallProvider.publish({{"content", makeRoot()},
+            {"contentPresentation", SailplayContent::presentation(QString(), false, "side")}}));
+        QThread::msleep(60);
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        CHECK(browseCount == 1 && !stallHost.busy());
+        // Returning active sends the deferred side browse.
+        stallHost.setActive(true);
+        CHECK(waitFor([&]() { return browseCount == 2 && !stallHost.busy(); }));
+        // Unfinished request times out, clears busy, and allows recovery.
+        dropBrowse = true;
+        stallHost.select("folder");
+        CHECK(stallHost.busy());
+        CHECK(waitFor([&]() { return !stallHost.busy() && !stallHost.error().isEmpty(); }, 1000));
+        dropBrowse = false;
+        stallHost.refresh();
+        CHECK(waitFor([&]() { return !stallHost.busy() && stallHost.error().isEmpty(); }, 1000));
+        stallHost.close();
+        CHECK(waitFor([&]() { return stallProvider.sessionCount() == 0; }));
+        stallProvider.close();
+        stallBus.unregisterService("org.example.StallContent");
+        QDBusConnection::disconnectFromBus("stall-provider");
+    }
+
     fprintf(stderr, "CONTENT_HOST_PASS ownership bounded-queries browsing pagination search ordering actions messages hidden-lease qml-geometry\n");
 }

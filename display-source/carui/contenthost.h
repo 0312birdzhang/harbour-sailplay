@@ -4,6 +4,8 @@
 #include "sailplayapplication.h"
 #include "sailplaysession.h"
 
+#include <QTimer>
+
 class SailplayContentHost : public QObject
 {
     Q_OBJECT
@@ -43,6 +45,7 @@ public:
     QVariantMap side() const;
     void open(const SailplayApplication &declaration, const QString &name);
     void setActive(bool active);
+    void setRequestTimeoutMs(int ms) { m_requestTimeoutMs = ms; }
     void close();
     Q_INVOKABLE void select(const QString &id);
     Q_INVOKABLE void selectTab(const QString &id);
@@ -74,6 +77,8 @@ private:
         QString master;
     };
     enum Target { Main, Detail, Side };
+    void startRequest(qulonglong request);
+    void clearRequest();
     void receiveState();
     void present(const QVariantMap &page, const QVariantList &items, const QVariantMap &presentation);
     bool enterTabs(const QVariantMap &page, const QVariantList &items, const QVariantMap &presentation);
@@ -111,6 +116,8 @@ private:
     bool m_pageRequest = false;
     QString m_activatedItem;
     bool m_active = true;
+    QTimer m_requestTimer;
+    int m_requestTimeoutMs = 10000;
 };
 
 #endif

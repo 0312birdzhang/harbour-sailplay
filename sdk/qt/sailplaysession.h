@@ -32,6 +32,7 @@ public:
     QString applicationId() const { return m_applicationId; }
     QString instanceId() const { return m_instanceId; }
     QStringList capabilities() const { return m_capabilities; }
+    bool supportsContentReply() const { return m_capabilities.contains(QStringLiteral("content-reply")) && m_owner != m_bus.baseService(); }
 
     Q_INVOKABLE void open(const QString &service,
         const QString &path = QStringLiteral("/org/sailplay/v1/App"),
@@ -39,6 +40,8 @@ public:
         const QStringList &requiredCapabilities = QStringList());
     Q_INVOKABLE qulonglong invoke(const QString &action,
         const QVariantMap &parameters = QVariantMap(), qulonglong expectedRevision = 0);
+    Q_INVOKABLE qulonglong browseContent(const QString &id, uint offset = 0, uint limit = 50);
+    Q_INVOKABLE qulonglong searchContent(const QString &id, const QString &query, uint offset = 0, uint limit = 50);
     Q_INVOKABLE void setActive(bool active);
     Q_INVOKABLE void close();
 
@@ -56,6 +59,7 @@ private:
     void connectOwner(qulonglong generation, const QString &owner);
     void openSession(qulonglong generation, const QString &owner);
     void receiveState(qulonglong generation, qulonglong revision, const QVariantMap &state);
+    qulonglong callContent(const QString &member, const QVariantList &arguments);
     void fail(qulonglong generation, const QString &name, const QString &message);
     void retire(const QString &owner, const QString &path);
     void reset();

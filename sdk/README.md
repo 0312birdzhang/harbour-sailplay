@@ -444,6 +444,23 @@ directed `ContentChanged` signals return a revision and a root page. The same
 root page appears under `Session1.state["content"]`. Root identity is `root`
 and its offset is zero.
 
+Providers that declare `content` also advertise `content-reply` and expose
+`Browse(s id, u offset, u limit) -> a{sv}` and
+`Search(s id, s query, u offset, u limit) -> a{sv}` on `org.sailplay.Content1`.
+Both dispatch to the existing `content.browse` and `content.search` action
+handlers and return the `complete()` / `fail()` outcome as a delayed D-Bus
+method reply directly to the caller instead of emitting `RequestFinished`.
+Sandboxed Harbour providers using `setBroadcastSignals(true)` therefore keep
+browsed pages, playlists, history and search results private to the car UI
+without shipping a Sailjail permission file. Clients prefer `Browse` / `Search`
+when `content-reply` is advertised and fall back to `Session1.Invoke` for older
+providers.
+
+Every accepted action invocation must end in `complete()` or `fail()`, whether
+the session is currently active or inactive. `SailplayProvider::invocationActive()`
+reports whether the caller's presentation is currently visible (for example to
+skip optional background work), not that the caller stopped waiting for a reply.
+
 Every page contains these fields.
 
 | Field | Type | Meaning |

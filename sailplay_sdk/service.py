@@ -28,11 +28,13 @@ def raise_dbus(fault):
 
 class Invocation:
     """An accepted action can finish once, including from a worker thread."""
-    def __init__(self, backend, path, request_id, record):
+    def __init__(self, backend, path, request_id, record, reply_callback=None, error_callback=None):
         self.backend = backend
         self.path = path
         self.request_id = request_id
         self.record = record
+        self.reply_callback = reply_callback
+        self.error_callback = error_callback
         self._lock = threading.Lock()
         self._finished = False
 
@@ -274,10 +276,13 @@ class Backend:
 
     def _run(self, invocation, action, parameters):
         record = invocation.record
-        if self._closed or invocation.request_id not in record.pending:
+        if self._closed or invocation not in self._invocations:
+            return False
+        if invocation.reply_callback is None and invocation.request_id not in record.pending:
             return False
         try:
-            self.model.check_revision(record.pending[invocation.request_id])
+            if invocation.reply_callback is None:
+                self.model.check_revision(record.pending[invocation.request_id])
             self.actions[action](parameters, invocation)
         except Fault as fault:
             invocation.fail(fault.name.rsplit('.', 1)[1], str(fault))
@@ -287,22 +292,31 @@ class Backend:
 
     def _finish(self, invocation, result, state, fault):
         record = invocation.record
-        if self._closed or invocation.request_id not in record.pending:
+        if self._closed or invocation not in self._invocations:
+            return False
+        if invocation.reply_callback is None and invocation.request_id not in record.pending:
             return False
         if fault is None:
             try:
                 result = wire_dictionary(result)
                 if state is not None:
-                    self.model.check_revision(record.pending[invocation.request_id])
+                    if invocation.reply_callback is None:
+                        self.model.check_revision(record.pending[invocation.request_id])
                     self.publish(state)
             except Fault as error:
                 fault = error
             except Exception as error:
                 fault = Fault('InvalidArgument', str(error))
-        del record.pending[invocation.request_id]
+        if invocation.reply_callback is None:
+            del record.pending[invocation.request_id]
         self._invocations.discard(invocation)
         session = self.sessions.get(invocation.path)
-        if session is not None:
+        if invocation.reply_callback is not None:
+            if fault is not None:
+                invocation.error_callback(dbus.exceptions.DBusException(str(fault), name=fault.name))
+            else:
+                invocation.reply_callback(result)
+        elif session is not None:
             session.emit('RequestFinished', dbus.UInt64(invocation.request_id),
                 dbus.UInt64(self.model.revision), result if fault is None else wire_dictionary({}),
                 fault.name if fault is not None else '', str(fault) if fault is not None else '')

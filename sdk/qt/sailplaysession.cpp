@@ -14,6 +14,7 @@
 namespace {
 const QString appInterface = QStringLiteral("org.sailplay.App1");
 const QString sessionInterface = QStringLiteral("org.sailplay.Session1");
+const QString contentInterface = QStringLiteral("org.sailplay.Content1");
 const QString errorPrefix = QStringLiteral("org.sailplay.Error1.");
 
 QDBusMessage daemonCall(const QString &member, const QVariantList &arguments)
@@ -229,6 +230,45 @@ qulonglong SailplaySession::invoke(const QString &action, const QVariantMap &par
                 emit requestFinished(request, m_revision, QVariantMap(), reply.error().name(), reply.error().message());
         });
     return request;
+}
+
+qulonglong SailplaySession::callContent(const QString &member, const QVariantList &arguments)
+{
+    if (!m_ready || !m_session || m_owner.isEmpty() || m_sessionPath.isEmpty()) {
+        emit errorOccurred(errorPrefix + QStringLiteral("Disconnected"), QStringLiteral("Presentation session is not ready"));
+        return 0;
+    }
+    if (m_sequence == std::numeric_limits<qulonglong>::max()) {
+        emit errorOccurred(errorPrefix + QStringLiteral("LimitExceeded"), QStringLiteral("Presentation request ID limit reached"));
+        return 0;
+    }
+    const qulonglong request = ++m_sequence;
+    const qulonglong generation = m_generation;
+    m_pending.insert(request);
+    QDBusMessage message = QDBusMessage::createMethodCall(m_owner, m_sessionPath, contentInterface, member);
+    message.setArguments(arguments);
+    auto *watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(message, 15000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this,
+        [this, generation, request](QDBusPendingCallWatcher *watcher) {
+            QDBusPendingReply<QVariantMap> reply = *watcher;
+            watcher->deleteLater();
+            if (generation != m_generation || !m_pending.remove(request)) return;
+            if (reply.isError())
+                emit requestFinished(request, m_revision, QVariantMap(), reply.error().name(), reply.error().message());
+            else
+                emit requestFinished(request, m_revision, reply.value(), QString(), QString());
+        });
+    return request;
+}
+
+qulonglong SailplaySession::browseContent(const QString &id, uint offset, uint limit)
+{
+    return callContent(QStringLiteral("Browse"), QVariantList() << id << offset << limit);
+}
+
+qulonglong SailplaySession::searchContent(const QString &id, const QString &query, uint offset, uint limit)
+{
+    return callContent(QStringLiteral("Search"), QVariantList() << id << query << offset << limit);
 }
 
 void SailplaySession::setActive(bool active)

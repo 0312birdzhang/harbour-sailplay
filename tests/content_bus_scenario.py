@@ -77,6 +77,13 @@ try:
     clients[0].invoke('content.browse', {'id': 'library', 'offset': dbus.UInt32(0), 'limit': dbus.UInt32(51)})
     wait(lambda: len(results[0]) == 3)
     assert results[0][-1][3] == 'org.sailplay.Error1.InvalidArgument'
+    # Issue #20: Browse/Search via Content1 delayed method replies (content-reply capability).
+    assert 'content-reply' in clients[0].capabilities
+    clients[0].browse('library', 0, 50)
+    clients[1].search('library', 'Item 12', 0, 50)
+    wait(lambda: len(results[0]) == 4 and len(results[1]) == 2)
+    assert results[0][-1][3] == '' and len(validate_content(results[0][-1][2]['content'])['items']) == 50
+    assert results[1][-1][3] == '' and len(validate_content(results[1][-1][2]['content'])['items']) == 6
     bus.call_blocking(service, path, 'org.sailplay.Session1', 'Close', '', ())
     print('CONTENT_BUS_PASS ownership separate-pages typed-transport validation actions messages')
 finally:
