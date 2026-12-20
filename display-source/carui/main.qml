@@ -300,7 +300,19 @@ Window {
             radius: 22; color: carPalette.surface
             property var player: lockscreenMusic.localController
             readonly property bool showLyrics: carController.showMusicLyrics
-            readonly property bool splitMusic: showLyrics && carController.musicActive && width > 1000
+            readonly property bool splitMusic: carController.musicActive && width > 1000
+            readonly property real splitRightX: width * .52
+            readonly property real splitRightW: Math.max(0, width - splitRightX - 32)
+            readonly property real splitRightTop: Math.max(musicQueueButton.y + musicQueueButton.height,
+                musicBrowseButton.y + musicBrowseButton.height) + 20
+            readonly property real splitRightH: Math.max(0, height - splitRightTop - 28)
+            readonly property real splitLyricsH: showLyrics ? Math.min(180, splitRightH * 0.36) : 0
+            readonly property real splitArtSize: Math.max(0, Math.min(splitRightW,
+                showLyrics ? splitRightH - splitLyricsH - 16 : splitRightH))
+            readonly property real splitBottomY: showLyrics
+                ? height - 28
+                : fullScreenArtwork.y + fullScreenArtwork.height
+            readonly property real splitProgressGap: 28
             readonly property real centeredBodyTop: carController.musicActive ? 120 : 20
             readonly property bool showProgress: !lockscreenMusic.idleCard
             property bool queueOpen: false
@@ -364,16 +376,22 @@ Window {
                 id: lockscreenMusic
                 objectName: "musicControls"
                 compact: !carController.musicActive
-                centered: !musicCard.showLyrics
+                centered: !musicCard.splitMusic && !musicCard.showLyrics
+                hideCover: musicCard.splitMusic
                 playerSelectorHost: !compact ? musicPlayerToolbar : null
-                availableHeight: Math.max(0, parent.height - musicCard.centeredBodyTop - 20
+                availableHeight: Math.max(0, parent.height - musicCard.centeredBodyTop - 28
                     - (musicCard.showProgress ? musicProgress.height + 4 : 0))
-                width: centered ? Math.max(0, Math.min(870, parent.width - (compact ? 32 : 64)))
-                    : musicCard.splitMusic ? Math.min(820, parent.width * .48 - 48) : parent.width - 64
+                width: musicCard.splitMusic ? Math.max(0, Math.min(820, Math.min(fullScreenArtwork.x, musicCard.splitRightX) - 48))
+                    : centered ? Math.max(0, Math.min(870, parent.width - (compact ? 32 : 64)))
+                    : parent.width - 64
                 x: centered || compact ? (parent.width - width) / 2 : 32
-                y: centered ? musicCard.centeredBodyTop + Math.max(0, (availableHeight - height) / 2)
-                    : compact ? 20 : Math.max(108,
-                        musicCard.splitMusic ? (musicCard.height - height - musicProgress.height - 12) / 2 : 112)
+                y: musicCard.splitMusic
+                    ? Math.max(musicCard.splitRightTop,
+                        musicCard.splitRightTop + Math.max(0,
+                            musicCard.splitBottomY - musicCard.splitRightTop - height
+                            - (musicCard.showProgress ? musicProgress.height + musicCard.splitProgressGap : 0)) * 0.55)
+                    : centered ? musicCard.centeredBodyTop + Math.max(0, (availableHeight - height) / 2)
+                    : compact ? 20 : 112
                 albumArtSource: musicCard.artwork
                 onClicked: musicCard.openMusic()
                 onSeekRelative: {
@@ -388,8 +406,10 @@ Window {
                 objectName: "musicProgress"
                 z: 2
                 x: lockscreenMusic.x; width: lockscreenMusic.width
-                height: musicCard.showLyrics ? (carController.musicActive ? 100 : 72) : 88
-                y: lockscreenMusic.y + lockscreenMusic.height + 4
+                height: musicCard.showLyrics ? (carController.musicActive ? 104 : 72) : (carController.musicActive ? 100 : 88)
+                y: musicCard.splitMusic
+                    ? lockscreenMusic.y + lockscreenMusic.height + musicCard.splitProgressGap
+                    : lockscreenMusic.y + lockscreenMusic.height + 4
                 visible: lockscreenMusic.visible && musicCard.showProgress
                 property var player: lockscreenMusic.localController
                 // Amber metadata duration is milliseconds; queried MPRIS Position is microseconds.
@@ -459,8 +479,89 @@ Window {
                             musicProgress.applyPosition(seconds)
                     }
                 }
+                readonly property bool showSkipButtons: carController.musicActive && width >= 360
+                readonly property real skipSlotW: width / 5
+                readonly property real skipSize: showSkipButtons ? Math.min(68, skipSlotW - 16) : 0
+                readonly property real sliderInset: showSkipButtons ? (skipSlotW + skipSize) / 2 + 4 : 0
+                Rectangle {
+                    objectName: "seekBack15Button"
+                    visible: musicProgress.showSkipButtons
+                    x: (musicProgress.skipSlotW - width) / 2
+                    anchors.verticalCenter: seekSlider.verticalCenter
+                    width: musicProgress.skipSize; height: musicProgress.skipSize; radius: 18
+                    color: carPalette.ambience
+                        ? (seekBack15Touch.pressed ? Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.35)
+                            : Qt.rgba(carPalette.highlightBackgroundColor.r, carPalette.highlightBackgroundColor.g, carPalette.highlightBackgroundColor.b, 0.45))
+                        : (seekBack15Touch.pressed ? carPalette.pressed : carPalette.button)
+                    enabled: seekSlider.enabled && !lockscreenMusic.liveStream
+                    opacity: enabled ? 1 : 0.35
+                    Canvas {
+                        anchors.centerIn: parent; width: 42; height: 42
+                        property color ink: seekBack15Touch.pressed ? carPalette.highlightColor : carPalette.text
+                        onInkChanged: requestPaint()
+                        onPaint: {
+                            var c = getContext("2d")
+                            c.clearRect(0, 0, width, height)
+                            c.save(); c.scale(width / 42, height / 42)
+                            c.strokeStyle = ink; c.lineWidth = 2.8; c.lineCap = "round"; c.lineJoin = "round"
+                            c.beginPath(); c.arc(21, 22, 14, -Math.PI * 0.55, Math.PI * 1.15, false); c.stroke()
+                            c.beginPath(); c.moveTo(15, 4); c.lineTo(19, 8.5); c.lineTo(14.5, 13); c.stroke()
+                            c.restore()
+                        }
+                        Text {
+                            anchors.centerIn: parent; anchors.verticalCenterOffset: 2
+                            text: "15"; color: seekBack15Touch.pressed ? carPalette.highlightColor : carPalette.text
+                            font.pixelSize: 15; font.bold: true
+                        }
+                    }
+                    MouseArea {
+                        id: seekBack15Touch
+                        anchors.fill: parent
+                        onClicked: lockscreenMusic.seekOffsetSeconds(-15)
+                    }
+                }
+                Rectangle {
+                    objectName: "seekForward15Button"
+                    visible: musicProgress.showSkipButtons
+                    x: parent.width - (musicProgress.skipSlotW + width) / 2
+                    anchors.verticalCenter: seekSlider.verticalCenter
+                    width: musicProgress.skipSize; height: musicProgress.skipSize; radius: 18
+                    color: carPalette.ambience
+                        ? (seekFwd15Touch.pressed ? Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.35)
+                            : Qt.rgba(carPalette.highlightBackgroundColor.r, carPalette.highlightBackgroundColor.g, carPalette.highlightBackgroundColor.b, 0.45))
+                        : (seekFwd15Touch.pressed ? carPalette.pressed : carPalette.button)
+                    enabled: seekSlider.enabled && !lockscreenMusic.liveStream
+                    opacity: enabled ? 1 : 0.35
+                    Canvas {
+                        anchors.centerIn: parent; width: 42; height: 42
+                        property color ink: seekFwd15Touch.pressed ? carPalette.highlightColor : carPalette.text
+                        onInkChanged: requestPaint()
+                        onPaint: {
+                            var c = getContext("2d")
+                            c.clearRect(0, 0, width, height)
+                            c.save(); c.scale(width / 42, height / 42)
+                            c.strokeStyle = ink; c.lineWidth = 2.8; c.lineCap = "round"; c.lineJoin = "round"
+                            c.beginPath(); c.arc(21, 22, 14, -Math.PI * 0.45, Math.PI * 0.85, true); c.stroke()
+                            c.beginPath(); c.moveTo(27, 4); c.lineTo(23, 8.5); c.lineTo(27.5, 13); c.stroke()
+                            c.restore()
+                        }
+                        Text {
+                            anchors.centerIn: parent; anchors.verticalCenterOffset: 2
+                            text: "15"; color: seekFwd15Touch.pressed ? carPalette.highlightColor : carPalette.text
+                            font.pixelSize: 15; font.bold: true
+                        }
+                    }
+                    MouseArea {
+                        id: seekFwd15Touch
+                        anchors.fill: parent
+                        onClicked: lockscreenMusic.seekOffsetSeconds(15)
+                    }
+                }
                 Silica.Slider {
                     id: seekSlider
+                    x: musicProgress.sliderInset
+                    leftMargin: 8
+                    rightMargin: 8
                     Binding { target: seekSlider; property: "color"; when: carPalette.flatSeekBar; value: "transparent" }
                     Binding { target: seekSlider; property: "highlightColor"; when: !carPalette.flatSeekBar; value: carPalette.highlightColor }
                     Binding { target: seekSlider; property: "color"; when: !carPalette.flatSeekBar; value: carPalette.highlightColor }
@@ -480,7 +581,8 @@ Window {
                             Rectangle { x: parent.width * parent.progress - width / 2; y: (parent.height - height) / 2; width: 14; height: 14; radius: 7; color: carPalette.highlightColor }
                         }
                     }
-                    width: parent.width; height: carController.musicActive && musicCard.showLyrics ? 72 : 56
+                    width: Math.max(0, parent.width - 2 * musicProgress.sliderInset)
+                    height: musicProgress.showSkipButtons ? musicProgress.skipSize : (carController.musicActive && musicCard.showLyrics ? 72 : 56)
                     minimumValue: 0; maximumValue: Math.max(1, musicProgress.durationSeconds)
                     stepSize: 1
                     enabled: !!musicProgress.player && musicProgress.player.canSeek && musicProgress.durationSeconds > 0
@@ -496,24 +598,60 @@ Window {
                     }
                 }
                 Text {
-                    x: 8; y: seekSlider.height + (musicCard.showLyrics && carController.musicActive ? 4 : 2)
+                    x: musicProgress.sliderInset + 8; y: seekSlider.height + (musicCard.showLyrics && carController.musicActive ? 4 : 2)
                     color: carPalette.secondary; font.pixelSize: 24
                     text: musicProgress.timeText(seekSlider.pressed ? seekSlider.value : musicProgress.positionSeconds)
                 }
                 Text {
-                    anchors.right: parent.right; anchors.rightMargin: 8
+                    anchors.right: parent.right; anchors.rightMargin: musicProgress.sliderInset + 8
                     y: seekSlider.height + (musicCard.showLyrics && carController.musicActive ? 4 : 2)
                     color: carPalette.secondary; font.pixelSize: 24
                     text: musicProgress.durationSeconds > 0 ? musicProgress.timeText(musicProgress.durationSeconds) : "--:--"
                 }
             }
+            Rectangle {
+                id: fullScreenArtwork
+                objectName: "fullScreenMusicArtwork"
+                visible: musicCard.splitMusic && lockscreenMusic.visible && musicCard.splitArtSize > 0
+                width: musicCard.splitArtSize
+                height: width
+                x: musicCard.width - 16 - width
+                y: musicCard.showLyrics
+                    ? musicCard.splitRightTop
+                    : musicCard.splitRightTop + Math.max(0, (musicCard.splitRightH - height) / 2)
+                radius: 20
+                color: lockscreenMusic.idleCard || !musicCard.artwork ? carPalette.button : "transparent"
+                Image {
+                    anchors.fill: parent
+                    source: lockscreenMusic.idleCard || !lockscreenMusic.localCurrent ? "" : musicCard.artwork
+                    fillMode: Image.PreserveAspectFit
+                }
+                Text {
+                    anchors.centerIn: parent
+                    text: "♫"
+                    color: carPalette.secondary
+                    font.pixelSize: Math.max(1, parent.width * .36)
+                    visible: lockscreenMusic.idleCard || !musicCard.artwork
+                }
+                Rectangle {
+                    visible: lockscreenMusic.liveStream
+                    anchors.top: parent.top; anchors.right: parent.right; anchors.margins: 10
+                    width: splitLiveLabel.implicitWidth + 16; height: 28; radius: 8
+                    color: "#d93025"
+                    Text {
+                        id: splitLiveLabel
+                        anchors.centerIn: parent
+                        text: "LIVE"
+                        color: "#ffffff"
+                        font.pixelSize: 16; font.bold: true
+                    }
+                }
+            }
             Loader {
                 active: musicCard.showLyrics
-                x: musicCard.splitMusic ? musicCard.width * .52 : lockscreenMusic.x
-                width: musicCard.splitMusic ? musicCard.width - x - 32 : lockscreenMusic.width
-                // Keep the lyrics below the toolbar with a full 32px gap.
-                y: musicCard.splitMusic ? Math.max(musicQueueButton.y + musicQueueButton.height,
-                    musicBrowseButton.y + musicBrowseButton.height) + 32
+                x: musicCard.splitMusic ? fullScreenArtwork.x : lockscreenMusic.x
+                width: musicCard.splitMusic ? fullScreenArtwork.width : lockscreenMusic.width
+                y: musicCard.splitMusic ? fullScreenArtwork.y + fullScreenArtwork.height + 16
                     : musicProgress.y + musicProgress.height + (carController.musicActive ? 8 : 24)
                 height: Math.max(0, musicCard.height - y - 24)
                 sourceComponent: LyricsPanel {
@@ -521,7 +659,7 @@ Window {
                     player: musicProgress.player
                     positionSeconds: musicProgress.positionSeconds
                     trackKey: musicProgress.trackKey
-                    expanded: carController.musicActive
+                    expanded: carController.musicActive && !musicCard.splitMusic
                 }
             }
             Text {

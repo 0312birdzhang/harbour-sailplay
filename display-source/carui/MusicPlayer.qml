@@ -12,6 +12,7 @@ Item {
     property url albumArtSource
     property bool compact: false
     property bool centered: false
+    property bool hideCover: false
     property real availableHeight: 0
     property Item playerSelectorHost: null
     readonly property bool playing: localCurrent && player.playbackStatus === Mpris.Playing
@@ -73,14 +74,21 @@ Item {
         seekRelative(deltaSeconds)
     }
     readonly property bool idleCard: compact && (!localCurrent || !playing && player.playbackStatus !== Mpris.Paused)
-    readonly property real _squareSize: centered ? Math.max(0, Math.min(compact ? 88 : 100, width / 4 - 8)) : compact ? 76 : 88
-    readonly property real extraRowHeight: compact ? 0 : 54
-    readonly property real extraRowGap: compact ? 0 : 12
-    readonly property real controlGap: centered ? 12 : 24
+    readonly property real _squareSize: centered ? Math.max(0, Math.min(compact ? 88 : 104, width / 4 - 8)) : compact ? 76 : 104
+    readonly property real extraRowHeight: 0
+    readonly property real extraRowGap: 0
+    readonly property real controlGap: centered ? 12 : 28
     readonly property real trackGap: 12
-    readonly property real coverSize: centered ? Math.max(0, Math.min(compact ? 208 : 340, width,
-        availableHeight - trackInfo.height - trackGap - controlGap - _squareSize - extraRowGap - extraRowHeight)) : compact ? 112 : Math.min(220, width * .35)
-    readonly property real headerHeight: centered ? trackInfo.y + trackInfo.height : compact ? 120 : Math.max(220, coverSize)
+    readonly property real _centeredCoverBudget: Math.max(0, Math.min(width,
+        availableHeight - trackInfo.height - trackGap - controlGap - _squareSize - extraRowGap - extraRowHeight))
+    readonly property real _sideCoverBudget: availableHeight > 0
+        ? Math.max(0, Math.min(width * .42, availableHeight - controlGap - _squareSize - extraRowGap - extraRowHeight))
+        : width * .42
+    readonly property real coverSize: centered
+        ? (compact ? Math.min(208, _centeredCoverBudget) : _centeredCoverBudget)
+        : (compact ? 112 : _sideCoverBudget)
+    readonly property real headerHeight: hideCover ? Math.max(132, trackInfo.height)
+        : centered ? trackInfo.y + trackInfo.height : compact ? 120 : Math.max(220, coverSize)
     signal clicked()
     height: headerHeight + controlGap + _squareSize + extraRowGap + extraRowHeight
     visible: true
@@ -207,6 +215,7 @@ Item {
     }
     Rectangle {
         objectName: "musicArtwork"
+        visible: !controls.hideCover
         x: controls.centered ? (parent.width - width) / 2 : 0
         width: controls.coverSize; height: width; radius: 16; color: carPalette.button
         Image {
@@ -233,8 +242,8 @@ Item {
     Column {
         id: trackInfo
         objectName: "musicTrackInfo"
-        x: controls.centered ? 0 : controls.coverSize + 20
-        y: controls.centered ? controls.coverSize + controls.trackGap : 0
+        x: controls.centered || controls.hideCover ? 0 : controls.coverSize + 20
+        y: controls.centered && !controls.hideCover ? controls.coverSize + controls.trackGap : 0
         width: Math.max(0, parent.width - x); spacing: controls.centered || controls.compact ? 6 : 12
         readonly property string artist: controls.localCurrent ? (player.metaData.contributingArtist || "").toString() : ""
         readonly property string album: controls.localCurrent ? player.metaData.albumTitle || "" : ""
@@ -276,58 +285,28 @@ Item {
     MouseArea { width: parent.width; height: controls.headerHeight; onClicked: controls.clicked() }
     Row {
         y: controls.headerHeight + controls.controlGap; width: parent.width
-        Repeater {
-            model: 3
-            Item {
-                width: controls.width / 4; height: controls._squareSize
-                Rectangle {
-                    anchors.centerIn: parent; width: controls._squareSize; height: width
-                    radius: 14
-                    color: carPalette.ambience
-                        ? (transportTouch.pressed ? Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.35)
-                            : Qt.rgba(carPalette.highlightBackgroundColor.r, carPalette.highlightBackgroundColor.g, carPalette.highlightBackgroundColor.b, 0.55))
-                        : (transportTouch.pressed ? carPalette.pressed : carPalette.button)
-                    enabled: index === 0 ? (controls.localCurrent && !controls.idleCard && player.canGoPrevious) : index === 2 ? (controls.localCurrent && !controls.idleCard && player.canGoNext)
-                              : controls.playing ? player.canPause : !pendingPlay.running && !controls.playRequestPending
-                    opacity: enabled ? 1 : 0.35
-                    Silica.Icon {
-                        anchors.centerIn: parent
-                        width: Math.min(controls._squareSize * .65, controls.centered ? 60 : controls.compact ? 44 : 52); height: width
-                        color: transportTouch.pressed ? carPalette.highlightColor : carPalette.text
-                        source: index === 0 ? "image://theme/icon-m-simple-previous"
-                              : index === 2 ? "image://theme/icon-m-simple-next"
-                              : controls.playing ? "image://theme/icon-m-simple-pause"
-                              : "image://theme/icon-m-simple-play"
-                    }
-                    MouseArea {
-                        id: transportTouch
-                        anchors.fill: parent
-                        onClicked: {
-                            if (index === 0) player.previous()
-                            else if (index === 2) player.next()
-                            else if (controls.playing) player.pause()
-                            else controls.resumeMusic()
-                        }
-                    }
-                }
-            }
-        }
+        readonly property int slotCount: controls.compact ? 4 : 5
+        readonly property real slotWidth: controls.width / slotCount
+        readonly property real sideSize: Math.min(controls.compact ? controls._squareSize : 76, slotWidth - 10)
+        readonly property real stepSize: Math.min(controls.compact ? controls._squareSize : 86, slotWidth - 8)
+        readonly property real heroSize: Math.min(controls._squareSize, slotWidth - 4)
         Item {
-            width: controls.width / 4; height: controls._squareSize
+            visible: !controls.compact
+            width: parent.slotWidth; height: controls._squareSize
             Rectangle {
                 objectName: "playbackModeButton"
                 anchors.centerIn: parent
-                width: controls._squareSize; height: width
-                radius: 14
+                width: parent.parent.sideSize; height: width
+                radius: 20
                 color: carPalette.ambience
                     ? (playbackModeTouch.pressed ? Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.35)
-                        : Qt.rgba(carPalette.highlightBackgroundColor.r, carPalette.highlightBackgroundColor.g, carPalette.highlightBackgroundColor.b, 0.55))
+                        : Qt.rgba(carPalette.highlightBackgroundColor.r, carPalette.highlightBackgroundColor.g, carPalette.highlightBackgroundColor.b, 0.45))
                     : (playbackModeTouch.pressed ? carPalette.pressed : carPalette.button)
                 enabled: controls.canCyclePlaybackMode
                 opacity: enabled ? 1 : 0.35
                 Canvas {
                     anchors.centerIn: parent
-                    width: Math.min(controls._squareSize * .65, controls.centered ? 60 : controls.compact ? 44 : 52); height: width
+                    width: Math.min(parent.width * .56, 44); height: width
                     property int mode: controls.playbackMode
                     property color ink: playbackModeTouch.pressed ? carPalette.highlightColor : carPalette.text
                     onModeChanged: requestPaint()
@@ -357,7 +336,7 @@ Item {
                     }
                     Text {
                         anchors.centerIn: parent; visible: controls.playbackMode === 0
-                        text: "1"; color: carPalette.text; font.pixelSize: 22; font.bold: true
+                        text: "1"; color: carPalette.text; font.pixelSize: 20; font.bold: true
                     }
                 }
                 MouseArea {
@@ -368,76 +347,138 @@ Item {
                 }
             }
         }
-    }
-    Row {
-        objectName: "nowPlayingExtendedActions"
-        visible: !controls.compact
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: controls.headerHeight + controls.controlGap + controls._squareSize + controls.extraRowGap
-        height: controls.extraRowHeight
-        spacing: Math.max(12, Math.min(24, (controls.width - 3 * buttonWidth) / 4))
-        readonly property real buttonWidth: Math.max(76, Math.min(controls._squareSize * 1.25, (controls.width - 32) / 3))
-        Rectangle {
-            objectName: "seekBack15Button"
-            width: parent.buttonWidth; height: parent.height; radius: 14
-            color: carPalette.ambience
-                ? (seekBackTouch.pressed ? Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.35)
-                    : Qt.rgba(carPalette.highlightBackgroundColor.r, carPalette.highlightBackgroundColor.g, carPalette.highlightBackgroundColor.b, 0.55))
-                : (seekBackTouch.pressed ? carPalette.pressed : carPalette.button)
-            enabled: controls.localCurrent && !controls.idleCard && player.canSeek && !controls.liveStream
-            opacity: enabled ? 1 : 0.35
-            Text {
-                anchors.centerIn: parent
-                text: "-15s"
-                color: seekBackTouch.pressed ? carPalette.highlightColor : carPalette.text
-                font.pixelSize: 24; font.bold: true
-            }
-            MouseArea {
-                id: seekBackTouch
-                anchors.fill: parent
-                onClicked: controls.seekOffsetSeconds(-15)
-            }
-        }
-        Rectangle {
-            objectName: "playbackRateButton"
-            width: parent.buttonWidth; height: parent.height; radius: 14
-            color: carPalette.ambience
-                ? (rateTouch.pressed ? Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.35)
-                    : Qt.rgba(carPalette.highlightBackgroundColor.r, carPalette.highlightBackgroundColor.g, carPalette.highlightBackgroundColor.b, 0.55))
-                : (rateTouch.pressed ? carPalette.pressed : carPalette.button)
-            enabled: controls.canChangeRate
-            opacity: enabled ? 1 : 0.35
-            Text {
-                anchors.centerIn: parent
-                text: controls.formatRate(controls.currentRate)
-                color: rateTouch.pressed ? carPalette.highlightColor : carPalette.text
-                font.pixelSize: 24; font.bold: true
-            }
-            MouseArea {
-                id: rateTouch
-                anchors.fill: parent
-                onClicked: controls.cyclePlaybackRate()
+        Repeater {
+            model: 3
+            Item {
+                width: parent.slotWidth; height: controls._squareSize
+                readonly property bool isHero: index === 1 && !controls.compact
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.isHero ? parent.parent.heroSize : parent.parent.stepSize
+                    height: width
+                    radius: parent.isHero ? width / 2 : (controls.compact ? 14 : 24)
+                    color: parent.isHero
+                        ? (transportTouch.pressed ? carPalette.highlightColor
+                            : Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.24))
+                        : carPalette.ambience
+                            ? (transportTouch.pressed ? Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.35)
+                                : Qt.rgba(carPalette.highlightBackgroundColor.r, carPalette.highlightBackgroundColor.g, carPalette.highlightBackgroundColor.b, 0.55))
+                            : (transportTouch.pressed ? carPalette.pressed : carPalette.button)
+                    border.width: parent.isHero ? 2 : 0
+                    border.color: Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.55)
+                    enabled: index === 0 ? (controls.localCurrent && !controls.idleCard && player.canGoPrevious) : index === 2 ? (controls.localCurrent && !controls.idleCard && player.canGoNext)
+                              : controls.playing ? player.canPause : !pendingPlay.running && !controls.playRequestPending
+                    opacity: enabled ? 1 : 0.35
+                    Silica.Icon {
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width * (parent.parent.isHero ? .56 : .58), parent.parent.isHero ? 58 : controls.compact ? 44 : 48)
+                        height: width
+                        color: transportTouch.pressed ? (parent.parent.isHero ? carPalette.background : carPalette.highlightColor) : carPalette.text
+                        source: index === 0 ? "image://theme/icon-m-simple-previous"
+                              : index === 2 ? "image://theme/icon-m-simple-next"
+                              : controls.playing ? "image://theme/icon-m-simple-pause"
+                              : "image://theme/icon-m-simple-play"
+                    }
+                    MouseArea {
+                        id: transportTouch
+                        anchors.fill: parent
+                        onClicked: {
+                            if (index === 0) player.previous()
+                            else if (index === 2) player.next()
+                            else if (controls.playing) player.pause()
+                            else controls.resumeMusic()
+                        }
+                    }
+                }
             }
         }
-        Rectangle {
-            objectName: "seekForward15Button"
-            width: parent.buttonWidth; height: parent.height; radius: 14
-            color: carPalette.ambience
-                ? (seekFwdTouch.pressed ? Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.35)
-                    : Qt.rgba(carPalette.highlightBackgroundColor.r, carPalette.highlightBackgroundColor.g, carPalette.highlightBackgroundColor.b, 0.55))
-                : (seekFwdTouch.pressed ? carPalette.pressed : carPalette.button)
-            enabled: controls.localCurrent && !controls.idleCard && player.canSeek && !controls.liveStream
-            opacity: enabled ? 1 : 0.35
-            Text {
+        Item {
+            visible: controls.compact
+            width: parent.slotWidth; height: controls._squareSize
+            Rectangle {
                 anchors.centerIn: parent
-                text: "+15s"
-                color: seekFwdTouch.pressed ? carPalette.highlightColor : carPalette.text
-                font.pixelSize: 24; font.bold: true
+                width: controls._squareSize; height: width
+                radius: 14
+                color: carPalette.ambience
+                    ? (compactModeTouch.pressed ? Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.35)
+                        : Qt.rgba(carPalette.highlightBackgroundColor.r, carPalette.highlightBackgroundColor.g, carPalette.highlightBackgroundColor.b, 0.55))
+                    : (compactModeTouch.pressed ? carPalette.pressed : carPalette.button)
+                enabled: controls.canCyclePlaybackMode
+                opacity: enabled ? 1 : 0.35
+                Canvas {
+                    anchors.centerIn: parent
+                    width: Math.min(controls._squareSize * .65, 44); height: width
+                    property int mode: controls.playbackMode
+                    property color ink: compactModeTouch.pressed ? carPalette.highlightColor : carPalette.text
+                    onModeChanged: requestPaint()
+                    onInkChanged: requestPaint()
+                    onPaint: {
+                        var c = getContext("2d")
+                        c.clearRect(0, 0, width, height)
+                        c.save(); c.scale(width / 48, height / 48)
+                        c.strokeStyle = ink; c.fillStyle = ink; c.lineWidth = 3
+                        c.lineCap = "round"; c.lineJoin = "round"
+                        function line(points) {
+                            c.beginPath(); c.moveTo(points[0], points[1])
+                            for (var i = 2; i < points.length; i += 2) c.lineTo(points[i], points[i+1])
+                            c.stroke()
+                        }
+                        if (mode === 2) {
+                            line([6,12,13,12,35,36,42,36]); line([36,30,42,36,36,42])
+                            line([6,36,13,36,35,12,42,12]); line([36,6,42,12,36,18])
+                        } else if (mode === 3) {
+                            line([7,10,31,10]); line([7,22,31,22]); line([7,34,42,34])
+                            line([36,28,42,34,36,40])
+                        } else {
+                            line([7,24,7,14,12,9,40,9]); line([34,3,40,9,34,15])
+                            line([41,24,41,34,36,39,8,39]); line([14,33,8,39,14,45])
+                        }
+                        c.restore()
+                    }
+                    Text {
+                        anchors.centerIn: parent; visible: controls.playbackMode === 0
+                        text: "1"; color: carPalette.text; font.pixelSize: 20; font.bold: true
+                    }
+                }
+                MouseArea {
+                    id: compactModeTouch
+                    anchors.fill: parent
+                    onClicked: controls.cyclePlaybackMode()
+                }
             }
-            MouseArea {
-                id: seekFwdTouch
-                anchors.fill: parent
-                onClicked: controls.seekOffsetSeconds(15)
+        }
+        Item {
+            visible: !controls.compact
+            width: parent.slotWidth; height: controls._squareSize
+            Rectangle {
+                objectName: "playbackRateButton"
+                anchors.centerIn: parent
+                width: Math.min(parent.parent.sideSize + 10, parent.width - 8)
+                height: parent.parent.sideSize
+                radius: 20
+                readonly property bool accelerated: controls.currentRate > 1.05
+                color: rateTouch.pressed
+                    ? Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.35)
+                    : accelerated
+                        ? Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.22)
+                        : carPalette.ambience
+                            ? Qt.rgba(carPalette.highlightBackgroundColor.r, carPalette.highlightBackgroundColor.g, carPalette.highlightBackgroundColor.b, 0.45)
+                            : carPalette.button
+                border.width: accelerated ? 1.5 : 0
+                border.color: Qt.rgba(carPalette.highlightColor.r, carPalette.highlightColor.g, carPalette.highlightColor.b, 0.65)
+                enabled: controls.canChangeRate
+                opacity: enabled ? 1 : 0.35
+                Text {
+                    anchors.centerIn: parent
+                    text: controls.formatRate(controls.currentRate)
+                    color: rateTouch.pressed || parent.accelerated ? carPalette.highlightColor : carPalette.text
+                    font.pixelSize: 26; font.bold: true
+                }
+                MouseArea {
+                    id: rateTouch
+                    anchors.fill: parent
+                    onClicked: controls.cyclePlaybackRate()
+                }
             }
         }
     }
