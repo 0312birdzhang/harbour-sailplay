@@ -95,8 +95,10 @@ int main(int argc, char **argv)
         const QVariantMap rootHints = SailplayContent::presentation(QString(), true, "queue");
         CHECK(rootHints.value("tabs").toBool() && rootHints.value("side") == "queue");
         SailplayProvider provider("native-content", {{"content", rootPage()}, {"contentPresentation", rootHints}}, {"content"});
+        QStringList browsed;
         const auto browse = [&](qulonglong invocation, const QVariantMap &parameters) {
             const QString id = parameters.value("id").toString();
+            browsed.append(id);
             QVariantMap page = SailplayContent::page(id, id.toUpper());
             page["version"] = version;
             page["offset"] = parameters.value("offset").toUInt();
@@ -190,6 +192,10 @@ int main(int argc, char **argv)
         host.selectTab("news");
         CHECK(waitFor([&]() { return settled() && host.currentTab() == "news" && host.items().size() == 1; }));
         CHECK(host.layout() == "grid" && host.currentItem().isEmpty() && host.detail().isEmpty());
+        browsed.clear();
+        host.refresh();
+        CHECK(waitFor(settled));
+        CHECK(browsed == (QStringList() << "news" << "queue"));
         host.select("n1");
         CHECK(waitFor([&]() { return settled() && rows(host.side()).size() == 4; }));
         CHECK(host.currentTab() == "news" && activations == 0);
