@@ -1,12 +1,15 @@
 """Regressions for switching receivers and app-owned SDP services started after pairing."""
 import errno
+import os
 import struct
+import tempfile
 import threading
 import unittest
 from unittest.mock import Mock, patch
 
 from android_auto.bluez import AA_UUID, CARPLAY_UUID, select_head_unit
 from android_auto.bluetooth import BTPROTO_RFCOMM, connect_bluetooth, discover_head_units, find_channel, rfcomm_channel
+from carplay_proto.session import carplay_fallback_devices, clear_carplay_fallback, mark_carplay_fallback
 
 
 ADAPTER = '/org/bluez/hci1'
@@ -80,6 +83,28 @@ class ReceiverSelectionTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             select_head_unit(objects, protocol='android-auto')
         self.assertEqual(select_head_unit(objects, previous=PIXEL, protocol='android-auto'), PIXEL)
+
+    def test_dual_protocol_head_unit_falls_back_to_android_auto_when_marked(self):
+        objects = devices()
+        objects[PIXEL]['org.bluez.Device1']['UUIDs'] = [CARPLAY_UUID, AA_UUID]
+        self.assertIsNone(select_head_unit(objects, protocol='auto'))
+        self.assertEqual(select_head_unit(objects, protocol='auto', fallback_devices={PIXEL}), PIXEL)
+        self.assertEqual(
+            select_head_unit(objects, protocol='auto', fallback_devices={PIXEL.replace('hci1', 'hci0')}),
+            PIXEL,
+        )
+
+    def test_carplay_fallback_state_roundtrip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, 'fallback.json')
+            self.assertEqual(carplay_fallback_devices(path), set())
+            mark_carplay_fallback(PIXEL, path)
+            self.assertEqual(carplay_fallback_devices(path), {PIXEL})
+            clear_carplay_fallback(PIXEL, path)
+            self.assertEqual(carplay_fallback_devices(path), set())
+            mark_carplay_fallback(PIXEL, path)
+            clear_carplay_fallback(None, path)
+            self.assertEqual(carplay_fallback_devices(path), set())
 
 
 class SdpTests(unittest.TestCase):

@@ -9,6 +9,7 @@ import uuid
 
 LOCK_PATH = '/run/sailplay-media.lock'
 STATUS_PATH = '/run/sailplay-projection.ini'
+FALLBACK_PATH = '/run/sailplay-carplay-fallback.json'
 SETTINGS_PATH = '/home/defaultuser/.config/sailplay/projection.ini'
 PROTOCOLS = ('auto', 'carplay', 'android-auto')
 
@@ -165,3 +166,56 @@ class SessionLease:
 
     def __exit__(self, kind, value, traceback):
         self.close()
+
+
+def _write_fallback_devices(devices, path):
+    directory = os.path.dirname(path) or '.'
+    os.makedirs(directory, exist_ok=True)
+    data = json.dumps(sorted(devices), ensure_ascii=True).encode('utf-8')
+    descriptor, temporary = tempfile.mkstemp(prefix='.sailplay-fallback-', dir=directory)
+    try:
+        with os.fdopen(descriptor, 'wb') as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+            if hasattr(os, 'fchmod'):
+                os.fchmod(stream.fileno(), 0o644)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def carplay_fallback_devices(path=FALLBACK_PATH):
+    try:
+        with open(path, 'r', encoding='utf-8') as stream:
+            value = json.load(stream)
+    except (FileNotFoundError, OSError, ValueError):
+        return set()
+    if not isinstance(value, list):
+        return set()
+    return {str(item) for item in value if isinstance(item, str)}
+
+
+def mark_carplay_fallback(device, path=FALLBACK_PATH):
+    if not device:
+        return
+    devices = carplay_fallback_devices(path)
+    target = str(device)
+    if target not in devices:
+        devices.add(target)
+        _write_fallback_devices(devices, path)
+
+
+def clear_carplay_fallback(device=None, path=FALLBACK_PATH):
+    if device is None:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+        return
+    devices = carplay_fallback_devices(path)
+    target = str(device)
+    if target in devices:
+        devices.discard(target)
+        _write_fallback_devices(devices, path)

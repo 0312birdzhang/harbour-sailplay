@@ -20,7 +20,8 @@ from carplay_proto.bluezadapter import adapter_name, previous_head_unit, remembe
 from carplay_proto.networkdbus import network_interface, network_object
 from carplay_proto.networksession import restore_previous_network as restore_network
 from carplay_proto.projectionpower import ProjectionPower
-from carplay_proto.session import SessionBusy, SessionLease, selected_protocol
+from carplay_proto.session import (SessionBusy, SessionLease, carplay_fallback_devices,
+                                   clear_carplay_fallback, selected_protocol)
 
 
 PROFILE_PATH = '/org/sailplay/AndroidAutoPhone'
@@ -342,7 +343,8 @@ def main():
                         logging.info('Android Auto receiver retry device=%s failures=%d delaySeconds=%d',
                                      device, failures[device], delay)
                         reset_bluetooth(device)
-            target = select_head_unit(current, options.device, previous_head_unit(LAST_HEAD_UNIT), protocol)
+            target = select_head_unit(current, options.device, previous_head_unit(LAST_HEAD_UNIT), protocol,
+                                      fallback_devices=carplay_fallback_devices())
             if pending or workers or probe_thread is not None and probe_thread.is_alive():
                 return True
             if target and time.monotonic() < retry_at.get(target, 0):
@@ -371,6 +373,7 @@ def main():
     def changed(interface, properties, invalidated, path=None):
         if interface == 'org.bluez.Device1' and 'Connected' in properties and not properties['Connected']:
             suppressed.discard(str(path))
+            clear_carplay_fallback(str(path))
         if path == adapter and interface == 'org.bluez.Adapter1' and 'Powered' in properties and not properties['Powered']:
             loop.quit()
         elif interface == 'org.bluez.Device1' and any(key in properties for key in ('Connected', 'UUIDs', 'ServicesResolved', 'Paired')):
