@@ -9,6 +9,7 @@ from carplay_proto.audio import (
     audio_latency_ms,
     audio_retransmit_miss_packet,
     audio_sync_packet,
+    media_latency_ms,
 )
 from carplay_proto.auxaudio import (
     build_buffered_media_setup,
@@ -144,6 +145,22 @@ class HyperCarAlignmentTests(unittest.TestCase):
         ]}
         self.assertEqual(audio_latency_ms(info, 102, 'media'), 150)
         self.assertEqual(audio_latency_ms(info, 100, 'media', default_ms=200), 200)
+
+        # The main media stream never announces less than before 0.2.1.
+        low = {'audioLatencies': [
+            {'type': 102, 'audioType': 'media', 'outputLatencyMicros': 11520},
+            {'type': 100, 'audioType': 'media', 'outputLatencyMicros': 11520},
+        ]}
+        self.assertEqual(media_latency_ms(low, True), 1000)
+        self.assertEqual(media_latency_ms(low, False), 100)
+        high = {'audioLatencies': [
+            {'type': 102, 'audioType': 'media', 'outputLatencyMicros': 1500000},
+            {'type': 100, 'audioType': 'media', 'outputLatencyMicros': 300000},
+        ]}
+        self.assertEqual(media_latency_ms(high, True), 1500)
+        self.assertEqual(media_latency_ms(high, False), 300)
+        self.assertEqual(media_latency_ms(None, True), 1000)
+        self.assertEqual(media_latency_ms(None, False), 200)
 
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
