@@ -77,6 +77,18 @@ def audio_latency_ms(info, stream_type, audio_type='media', default_ms=200):
     return default_ms
 
 
+def media_latency_ms(info, aac):
+    """Latency announced for the main media stream.
+
+    Head units may declare the output latency of their own hardware (12 ms on
+    a Marelli unit), which is far less than the buffering the sender needs:
+    announcing it gives choppy audio. Never go below the value used before
+    the declared latency was read.
+    """
+    declared = audio_latency_ms(info, 102 if aac else 100, 'media', default_ms=1000 if aac else 200)
+    return max(declared, 1000 if aac else 100)
+
+
 def parse_retransmit_request(packet):
     """Parse an AirPlay RTCP 0xD5/0xD6 retransmit request and return seq, or None."""
     if not packet or len(packet) < 8:
@@ -225,7 +237,7 @@ class AudioSender:
         self.shared=shared;self.send_lock=threading.Lock()
     def description(self):
         kind = 102 if self.aac else 100
-        latency = audio_latency_ms(self.receiver_info, kind, 'media', default_ms=1000 if self.aac else 200)
+        latency = media_latency_ms(self.receiver_info, self.aac)
         return {'type':kind,'streamConnectionID':self.stream_id,'audioFormat':self.audio_format,'audioType':'media',
                 'audioLatencyMs':latency,'ct':4 if self.aac else 1,'sr':self.sample_rate,'ch':2,'input':False,'controlPort':self.control.getsockname()[1],
                 'spf':1024 if self.aac else 352}
