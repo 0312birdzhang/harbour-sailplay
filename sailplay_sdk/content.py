@@ -72,12 +72,14 @@ class ContentSessionObject(SessionObject):
             raise_dbus(Fault('NotSupported', 'application action is unavailable'))
         try:
             parameters = validate_query(parameters, search=action == 'content.search')
+            record.check_capacity()
         except Fault as fault:
             raise_dbus(fault)
         if len(self.backend._invocations) >= 4096:
             raise_dbus(Fault('LimitExceeded', 'application request limit reached'))
         invocation = Invocation(self.backend, self.path, 0, record,
                                 reply_callback=reply_cb, error_callback=error_cb)
+        record.pending_content += 1
         self.backend._invocations.add(invocation)
         GLib.idle_add(self.backend._run, invocation, action, parameters)
         self.backend._lifecycle_changed()

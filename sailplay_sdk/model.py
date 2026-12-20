@@ -45,6 +45,11 @@ class SessionRecord:
         self.active = True
         self.last_request = 0
         self.pending = {}
+        self.pending_content = 0
+
+    def check_capacity(self):
+        if len(self.pending) + self.pending_content >= 64:
+            raise Fault('LimitExceeded', 'presentation request limit reached')
 
 
 class ApplicationState:
@@ -110,8 +115,7 @@ class ApplicationState:
         if request_id <= record.last_request:
             raise Fault('DuplicateRequest', 'request IDs must increase within a presentation session')
         self.check_revision(expected)
-        if len(record.pending) >= 64:
-            raise Fault('LimitExceeded', 'presentation request limit reached')
+        record.check_capacity()
         record.last_request = request_id
         record.pending[request_id] = expected
 

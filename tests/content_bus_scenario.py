@@ -8,7 +8,7 @@ import dbus
 import dbus.mainloop.glib
 from gi.repository import GLib
 
-from sailplay_sdk.content import ContentClient
+from sailplay_sdk.content import ContentBackend, ContentClient
 from sailplay_sdk.content_model import validate_content
 from sailplay_sdk.contract import APP_PATH, CONTENT_INTERFACE
 
@@ -32,9 +32,44 @@ def wait(predicate):
         time.sleep(.005)
 
 
+def check_session_limit():
+    held = []
+    replies = []
+
+    def hold(parameters, invocation):
+        held.append(invocation)
+
+    name = 'org.example.ContentLimit'
+    provider = ContentBackend(name, 'content-limit', {'content.browse': hold, 'content.search': hold})
+    client = ContentClient(name, on_request=lambda *args: replies.append(args))
+    try:
+        client.open()
+        wait(lambda: client.ready)
+        for index in range(63):
+            client.browse('library')
+        parameters = {'id': 'library', 'offset': dbus.UInt32(0), 'limit': dbus.UInt32(50)}
+        client.invoke('content.browse', parameters)
+        wait(lambda: len(held) == 64)
+        client.search('library', 'test')
+        client.invoke('content.browse', parameters)
+        wait(lambda: len(replies) == 2)
+        assert all(reply[3] == 'org.sailplay.Error1.LimitExceeded' for reply in replies)
+        assert held.pop(0).complete()
+        wait(lambda: provider.pending_count == 63)
+        client.search('library', 'test')
+        wait(lambda: len(held) == 64)
+        for invocation in held:
+            invocation.complete()
+        wait(lambda: provider.pending_count == 0 and len(replies) == 67)
+    finally:
+        client.close()
+        provider.close()
+
+
 try:
     print('CONTENT_STEP backend', flush=True)
     wait(lambda: bus.name_has_owner(service))
+    check_session_limit()
     results = [[], []]
     for index in range(2):
         client = ContentClient(service, presentation='car' if not index else 'phone',

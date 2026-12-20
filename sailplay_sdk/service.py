@@ -309,6 +309,8 @@ class Backend:
                 fault = Fault('InvalidArgument', str(error))
         if invocation.reply_callback is None:
             del record.pending[invocation.request_id]
+        else:
+            record.pending_content -= 1
         self._invocations.discard(invocation)
         session = self.sessions.get(invocation.path)
         if invocation.reply_callback is not None:
