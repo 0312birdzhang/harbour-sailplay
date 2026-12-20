@@ -52,8 +52,6 @@ SailplayContentHost::SailplayContentHost(QObject *parent) : QObject(parent), m_s
                 return;
             }
             if (!m_pageRequest) {
-                // An action may have changed the pinned folder, such as a queue.
-                m_sideWanted = !m_sideId.isEmpty();
                 refresh();
                 // With a side panel the choice is shown in place: stay on the page.
                 if (!activated.isEmpty() && m_sideId.isEmpty()) emit itemActivated(activated);
@@ -208,7 +206,6 @@ void SailplayContentHost::receiveState()
             m_sideId = side;
             m_side.clear();
         }
-        if (contentChanged) m_sideWanted = !m_sideId.isEmpty();
         // A pending action remains pending across its own state publication.
         // While inactive, defer content requests until setActive(true).
         if (contentChanged) {
@@ -449,6 +446,7 @@ void SailplayContentHost::refresh()
 {
     clearRequest();
     m_refreshWanted = false;
+    m_sideWanted = !m_sideId.isEmpty();
     if (m_location.tabsOwner == QStringLiteral("root") && m_location.query.isEmpty() && !m_root.isEmpty()) {
         // The root's folders may have changed: rebuild its tab bar, keeping the selected tab when it remains.
         const QString selected = m_location.id;

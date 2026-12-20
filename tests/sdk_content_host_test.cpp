@@ -432,6 +432,15 @@ int main(int argc, char **argv)
         // Returning active sends the deferred side browse.
         stallHost.setActive(true);
         CHECK(waitFor([&]() { return browseCount == 2 && !stallHost.busy(); }));
+        dropBrowse = true;
+        ++ver;
+        CHECK(stallProvider.publish({{"content", makeRoot()},
+            {"contentPresentation", SailplayContent::presentation(QString(), false, "side")}}));
+        CHECK(waitFor([&]() { return browseCount == 3 && stallHost.busy(); }));
+        stallHost.setActive(false);
+        dropBrowse = false;
+        stallHost.setActive(true);
+        CHECK(waitFor([&]() { return browseCount == 4 && !stallHost.busy(); }));
         // Unfinished request times out, clears busy, and allows recovery.
         dropBrowse = true;
         stallHost.select("folder");
