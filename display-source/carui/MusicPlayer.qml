@@ -41,10 +41,16 @@ Item {
     property real maxRate: 1.0
     property real currentRate: 1.0
     readonly property bool canChangeRate: localCurrent && !idleCard && player.canControl && maxRate > 1.0
+    property int rateRequestId: 0
+    readonly property string rateService: localCurrent ? player.currentService : ""
+    onRateServiceChanged: {
+        maxRate = 1.0
+        currentRate = 1.0
+        refreshRateInfo()
+    }
     function refreshRateInfo() {
-        if (!localCurrent || !player.currentService) { maxRate = 1.0; currentRate = 1.0; return }
-        maxRate = carController.playerMaxRate(player.currentService)
-        currentRate = carController.playerRate(player.currentService)
+        ++rateRequestId
+        if (rateService) carController.requestPlayerRates(rateService, rateRequestId)
     }
     function cyclePlaybackRate() {
         if (!canChangeRate) return
@@ -56,12 +62,12 @@ Item {
                 break
             }
         }
+        ++rateRequestId
         currentRate = next
         carController.setPlayerRate(player.currentService, next)
     }
     Connections {
         target: player
-        onCurrentServiceChanged: controls.refreshRateInfo()
         onPlaybackStatusChanged: controls.refreshRateInfo()
     }
     function formatRate(r) {
@@ -200,6 +206,11 @@ Item {
     }
     Connections {
         target: carController
+        onPlayerRatesAvailable: {
+            if (service !== controls.rateService || requestId !== controls.rateRequestId) return
+            controls.maxRate = maximumRate > 0 ? maximumRate : 1.0
+            controls.currentRate = rate > 0 ? rate : 1.0
+        }
         // Tapping a music app's icon selects that app's player, as its row in
         // the player menu does, instead of showing whichever was selected.
         onMusicAppRequested: {

@@ -33,6 +33,7 @@
 #include <QDBusArgument>
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <functional>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -1489,31 +1490,21 @@ public:
             watcher->deleteLater();
         });
     }
-    Q_INVOKABLE double playerMaxRate(const QString &service) {
-        if (!service.startsWith(QLatin1String("org.mpris.MediaPlayer2."))) return 1.0;
+    Q_INVOKABLE void requestPlayerRates(const QString &service, int requestId) {
+        if (!service.startsWith(QLatin1String("org.mpris.MediaPlayer2."))) return;
         QDBusMessage call = QDBusMessage::createMethodCall(service,
             QStringLiteral("/org/mpris/MediaPlayer2"),
-            QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
-        call.setArguments({QStringLiteral("org.mpris.MediaPlayer2.Player"), QStringLiteral("MaximumRate")});
-        const QDBusMessage reply = QDBusConnection::sessionBus().call(call, QDBus::Block, 300);
-        if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()) {
-            const double value = reply.arguments().first().value<QDBusVariant>().variant().toDouble();
-            if (value > 0) return value;
-        }
-        return 1.0;
-    }
-    Q_INVOKABLE double playerRate(const QString &service) {
-        if (!service.startsWith(QLatin1String("org.mpris.MediaPlayer2."))) return 1.0;
-        QDBusMessage call = QDBusMessage::createMethodCall(service,
-            QStringLiteral("/org/mpris/MediaPlayer2"),
-            QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
-        call.setArguments({QStringLiteral("org.mpris.MediaPlayer2.Player"), QStringLiteral("Rate")});
-        const QDBusMessage reply = QDBusConnection::sessionBus().call(call, QDBus::Block, 300);
-        if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()) {
-            const double value = reply.arguments().first().value<QDBusVariant>().variant().toDouble();
-            if (value > 0) return value;
-        }
-        return 1.0;
+            QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("GetAll"));
+        call.setArguments({QStringLiteral("org.mpris.MediaPlayer2.Player")});
+        auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, 1000), this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, service, requestId]() {
+            QDBusPendingReply<QVariantMap> reply = *watcher;
+            watcher->deleteLater();
+            if (reply.isError()) return;
+            const QVariantMap rates = reply.value();
+            emit playerRatesAvailable(service, requestId, rates.value("MaximumRate").toDouble(),
+                                      rates.value("Rate").toDouble());
+        });
     }
     Q_INVOKABLE void setPlayerRate(const QString &service, double rate) {
         if (!service.startsWith(QLatin1String("org.mpris.MediaPlayer2.")) || !(rate > 0 && rate <= 4.0)) return;
@@ -1944,6 +1935,7 @@ signals:
     void playerPlaybackFinished(const QString &service, bool success);
     void playerQueueAvailable(const QString &service, const QVariantList &items, int index, const QString &revision, bool loading, bool error);
     void playerPositionAvailable(const QString &service, const QString &trackKey, double seconds);
+    void playerRatesAvailable(const QString &service, int requestId, double maximumRate, double rate);
     void themeSettingsChanged();
     void showMusicLyricsChanged();
     void rememberedMusicChanged();
