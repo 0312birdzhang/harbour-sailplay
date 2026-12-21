@@ -44,11 +44,10 @@ def recover_split_registry(manager, service, target, ssid, owner, log=print,
         fd = os.open(state_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
         with os.fdopen(fd, 'w') as stream:
             json.dump(dict(boot=boot, time=now, owner=owner), stream)
-        log('HU ConnMan split registry confirmed twice: live list entry but detached direct object; requesting bounded daemon recovery')
         if restart is None:
-            restart = lambda: subprocess.run(
-                ['systemctl', '--no-block', 'try-restart', 'connman.service'],
-                check=True, timeout=5)
+            log('HU ConnMan split registry detected; skipping connman.service restart to avoid lipstick crash')
+            return False
+        log('HU ConnMan split registry confirmed twice: live list entry but detached direct object; requesting bounded daemon recovery')
         restart()
         return True
     finally:
