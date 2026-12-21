@@ -169,6 +169,18 @@
       <translation>Bildrate</translation>
     </message>
     <message>
+      <source>Car keyboard size</source>
+      <translation>Tastaturgröße im Auto</translation>
+    </message>
+    <message>
+      <source>%1 % (default)</source>
+      <translation>%1 % (Standard)</translation>
+    </message>
+    <message>
+      <source>%1 %</source>
+      <translation>%1 %</translation>
+    </message>
+    <message>
       <source>Map</source>
       <translation>Karte</translation>
     </message>
@@ -801,6 +813,10 @@ Musik auf dem Telefon starten</translation>
   </context>
   <context>
     <name>CarUiController</name>
+    <message>
+      <source>Could not save the car keyboard size</source>
+      <translation>Die Tastaturgröße im Auto konnte nicht gespeichert werden</translation>
+    </message>
     <message>
       <source>Car connection request failed; see sailplay-reconnect service log.</source>
       <translation>Verbindung zum Fahrzeug fehlgeschlagen; siehe Dienstprotokoll von sailplay-reconnect.</translation>

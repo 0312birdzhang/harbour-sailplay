@@ -2,6 +2,7 @@ QT += quick qml dbus network testlib
 CONFIG += console c++14 sailfishapp
 TEMPLATE = app
 TARGET = sailplay-theme-settings-probe
+LIBS += -lz
 SOURCES += theme_settings_probe.cpp \
            ../display-source/carui/navigationhost.cpp \
            ../display-source/carui/musichost.cpp \

@@ -270,6 +270,50 @@ Rectangle {
                         : ""
                 }
             }
+
+            Column {
+                width: parent.width
+                spacing: 14
+                Text {
+                    text: qsTranslate("Sailplay", "Car keyboard size")
+                    color: palette.secondary
+                    font.pixelSize: 28
+                }
+                Row {
+                    width: parent.width
+                    spacing: 16
+                    Repeater {
+                        model: [-5, 0, 5]
+                        Rectangle {
+                            objectName: "carSettingsKeyboard_" + index
+                            property int step: modelData
+                            property bool enabledStep: step === 0
+                                || (step < 0 ? carController.keyboardHeightPercent > 25 : carController.keyboardHeightPercent < 80)
+                            width: (parent.width - 32) / 3
+                            height: 96
+                            radius: 18
+                            opacity: enabledStep ? 1.0 : 0.4
+                            color: panel.buttonColor(keyTouch.pressed && enabledStep, step === 0)
+                            Text {
+                                anchors.centerIn: parent
+                                text: step < 0 ? "−" : step > 0 ? "+"
+                                    : (carController.keyboardHeightPercent === 40
+                                        ? qsTranslate("Sailplay", "%1 % (default)").arg(carController.keyboardHeightPercent)
+                                        : qsTranslate("Sailplay", "%1 %").arg(carController.keyboardHeightPercent))
+                                color: step === 0 ? palette.highlightColor : palette.text
+                                font.pixelSize: step === 0 ? 28 : 40
+                                font.bold: step === 0
+                            }
+                            MouseArea {
+                                id: keyTouch
+                                anchors.fill: parent
+                                enabled: parent.step !== 0 && parent.enabledStep
+                                onClicked: carController.setKeyboardHeightPercent(carController.keyboardHeightPercent + parent.step)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

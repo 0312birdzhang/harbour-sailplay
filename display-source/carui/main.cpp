@@ -770,6 +770,7 @@ class CarUiController : public QObject
     Q_PROPERTY(QStringList projectionResolutions READ projectionResolutions NOTIFY projectionSettingsChanged)
     Q_PROPERTY(int maximumFps READ maximumFps NOTIFY projectionSettingsChanged)
     Q_PROPERTY(QVariantMap safeAreaInsets READ safeAreaInsets NOTIFY projectionSettingsChanged)
+    Q_PROPERTY(int keyboardHeightPercent READ keyboardHeightPercent NOTIFY keyboardHeightPercentChanged)
     Q_PROPERTY(int projectionProtocolIndex READ projectionProtocolIndex NOTIFY projectionProtocolChanged)
     Q_PROPERTY(QString activeProjectionProtocol READ activeProjectionProtocol NOTIFY projectionProtocolChanged)
     Q_PROPERTY(QString projectionConnectionState READ projectionConnectionState NOTIFY projectionProtocolChanged)
@@ -1604,6 +1605,40 @@ public:
         QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);
         return qMin(settings.value(QStringLiteral("Display/fps"), 30).toInt() == 60 ? 60 : 30, maximumFps());
     }
+    // Height of the car keyboard's keys in percent of the display height; the
+    // compositor (imira-comp.cpp, keyboardShrink) reads the same key each time the
+    // keyboard opens and clamps it to the same range.
+    static int clampKeyboardHeightPercent(const QVariant &value) {
+        bool ok = false;
+        const int percent = value.toInt(&ok);
+        return ok ? qBound(25, percent, 80) : 40;
+    }
+    int keyboardHeightPercent() const {
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);
+        return clampKeyboardHeightPercent(settings.value(QStringLiteral("Keyboard/heightPercent"), 40));
+    }
+    Q_INVOKABLE void setKeyboardHeightPercent(int percent) {
+        percent = clampKeyboardHeightPercent(percent);
+        if (percent == keyboardHeightPercent()) return;
+        QDir().mkpath(QDir::homePath() + QStringLiteral("/.config/sailplay"));
+        const QString path = QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini");
+        QSettings settings(path, QSettings::IniFormat);
+        const QString key = QStringLiteral("Keyboard/heightPercent");
+        const QVariant previous = settings.value(key);
+        settings.setValue(key, percent);
+        settings.sync();
+        if (settings.status() != QSettings::NoError) {
+            // Take the unsaved value out of QSettings' in-process cache again, so the
+            // getter (and a later sync) see the stored value, and the controls follow it.
+            if (previous.isValid()) settings.setValue(key, previous); else settings.remove(key);
+            m_serviceError = tr("Could not save the car keyboard size");
+            emit serviceRunningChanged();
+            emit keyboardHeightPercentChanged();
+            return;
+        }
+        QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        emit keyboardHeightPercentChanged();
+    }
     Q_INVOKABLE void setProjectionSettings(int index, int fps) {
         if (index < 0 || index > 2 || fps < 1 || fps > 60) return;
         QDir().mkpath(QDir::homePath() + QStringLiteral("/.config/sailplay"));
@@ -1944,6 +1979,7 @@ signals:
     void weatherSettingsChanged();
     void artworkAvailable(const QString &key, const QUrl &localUrl);
     void projectionSettingsChanged();
+    void keyboardHeightPercentChanged();
     void projectionProtocolChanged();
     void connectionSettingsOpenFailed();
     void tilesChanged();

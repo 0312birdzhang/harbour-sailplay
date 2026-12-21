@@ -297,6 +297,24 @@ ApplicationWindow {
                             MenuItem { text: carController.projectionResolutions[2] || ""; onClicked: carController.setProjectionSettings(2, carController.projectionFps) }
                         }
                     }
+                    Slider {
+                        id: keyboardSizeSlider
+                        objectName: "keyboardSizeSlider"
+                        width: parent.width
+                        label: qsTranslate("Sailplay", "Car keyboard size")
+                        minimumValue: 25
+                        maximumValue: 80
+                        stepSize: 5
+                        value: carController.keyboardHeightPercent
+                        valueText: value === 40
+                                   ? qsTranslate("Sailplay", "%1 % (default)").arg(value)
+                                   : qsTranslate("Sailplay", "%1 %").arg(value)
+                        onReleased: carController.setKeyboardHeightPercent(value)
+                        Connections {
+                            target: carController
+                            onKeyboardHeightPercentChanged: keyboardSizeSlider.value = carController.keyboardHeightPercent
+                        }
+                    }
                     ComboBox {
                         label: qsTranslate("Sailplay", "Frame rate")
                         currentIndex: carController.projectionFps === 60 ? 1 : 0

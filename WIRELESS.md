@@ -181,14 +181,11 @@ a 320x240 output gives `Screen.width` 240), as on a phone in landscape
 60 % of the height, and Qt's scale factor cannot change the ratio because the
 keys scale with the logical screen. The compositor therefore shrinks the
 keyboard overlay uniformly, bottom-centred, so its keys (Maliit's
-`MOUSE_REGION`) take at most `Keyboard/heightPercent` of the display height:
-`~/.config/sailplay/display.ini`, 25–80, default 40. It is read each time the
-keyboard opens, so a change needs no restart:
-
-```ini
-[Keyboard]
-heightPercent=45
-```
+`MOUSE_REGION`) take at most `Keyboard/heightPercent` of the display height (25–80 %, default 40). Choose it
+in Sailplay's settings — on the phone under *Car display* → *Car keyboard size*,
+in the car in the settings panel; it is stored in
+`~/.config/sailplay/display.ini` and read each time the keyboard opens, so a
+change needs no restart.
 
 Touches reach the keys through the overlay item's scale; applications still
 receive Maliit's unscaled input-method area, so they may move content up more

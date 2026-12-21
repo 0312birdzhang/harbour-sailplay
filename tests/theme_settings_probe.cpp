@@ -7,8 +7,11 @@
 #include <QQmlExpression>
 #include <QQmlProperty>
 #include <QTemporaryDir>
+#include <QSignalSpy>
+#include <QQmlComponent>
 #include <QtTest/QTest>
 #include <memory>
+#include <unistd.h>
 #include <stdexcept>
 
 static void require(bool condition, const char *message)
@@ -198,6 +201,163 @@ static QQuickItem *findItem(QQuickItem *root, const QString &name)
     return nullptr;
 }
 
+static void verifyKeyboardSize(const QString &directory)
+{
+    const QString uiDirectory = qEnvironmentVariableIsSet("SAILPLAY_THEME_UI_DIR")
+        ? QString::fromLocal8Bit(qgetenv("SAILPLAY_THEME_UI_DIR")) : QStringLiteral("/opt/sailplay/carui");
+    const QString path = directory + QStringLiteral("/.config/sailplay/display.ini");
+    QFile::remove(path);
+    CarUiController controller(nullptr, false);
+    require(controller.keyboardHeightPercent() == 40, "keyboard size default is not 40");
+    QSignalSpy changed(&controller, SIGNAL(keyboardHeightPercentChanged()));
+    controller.setKeyboardHeightPercent(55);
+    require(changed.count() == 1, "keyboard size change not signalled");
+    QSettings stored(path, QSettings::IniFormat);
+    require(stored.value(QStringLiteral("Keyboard/heightPercent")).toInt() == 55, "keyboard size not written to display.ini");
+    require(QFile::permissions(path) == (QFileDevice::ReadOwner | QFileDevice::WriteOwner
+        | QFileDevice::ReadUser | QFileDevice::WriteUser), "display.ini is not owner-only");
+    require(CarUiController(nullptr, false).keyboardHeightPercent() == 55, "keyboard size lost on controller recreation");
+    controller.setKeyboardHeightPercent(10);
+    require(controller.keyboardHeightPercent() == 25, "keyboard size below 25 not clamped");
+    controller.setKeyboardHeightPercent(100);
+    require(controller.keyboardHeightPercent() == 80, "keyboard size above 80 not clamped");
+    writeFile(path, "[Keyboard]\nheightPercent=abc\n");
+    require(controller.keyboardHeightPercent() == 40, "malformed keyboard size not treated as default");
+    std::puts("KEYBOARD_SIZE_SETTING_PASS default clamp write reload");
+
+    // Phone settings page: the slider shows the stored value and follows changes.
+    controller.setKeyboardHeightPercent(45);
+    require(controller.completeConnectionGuide(), "could not seed completed connection guide");
+    std::unique_ptr<QQuickView> view(SailfishApp::createView());
+    view->setResizeMode(QQuickView::SizeRootObjectToView);
+    view->resize(720, 1280);
+    view->rootContext()->setContextProperty("carController", &controller);
+    view->setSource(QUrl::fromLocalFile(uiDirectory + QStringLiteral("/mobile-settings.qml")));
+    require(view->status() != QQuickView::Error, "settings QML failed to load");
+    QTest::qWait(500);
+    QObject *stack = view->rootObject()->property("pageStack").value<QObject *>();
+    require(stack && QMetaObject::invokeMethod(stack, "completeAnimation", Qt::DirectConnection), "settings page unavailable");
+    QObject *page = stack->property("currentPage").value<QObject *>();
+    QQuickItem *slider = page ? page->findChild<QQuickItem *>(QStringLiteral("keyboardSizeSlider")) : nullptr;
+    require(slider, "keyboard size slider missing on the phone settings page");
+    // Silica turns the page with the phone's orientation sensor (a docked phone lies in
+    // landscape), so pin portrait: the tap below assumes the unrotated portrait layout.
+    require(view->rootObject()->setProperty("allowedOrientations", 1)  // Orientation.Portrait
+        && page->setProperty("allowedOrientations", 1), "allowedOrientations not settable on the settings page");
+    for (int waited = 0; page->property("orientation").toInt() != 1 && waited < 5000; waited += 50)
+        QTest::qWait(50);  // Qt 5.6 on Sailfish OS has no QTest::qWaitFor
+    require(page->property("orientation").toInt() == 1, "settings page did not turn to portrait");
+    require(qRound(slider->property("value").toReal()) == 45, "slider does not show the stored keyboard size");
+    controller.setKeyboardHeightPercent(60);
+    QTest::qWait(40);
+    require(qRound(slider->property("value").toReal()) == 60, "slider does not follow a changed keyboard size");
+    if (qEnvironmentVariableIsSet("SAILPLAY_SETTINGS_SHOT")) {
+        // Optional picture of the setting for a review: scroll it into view and grab
+        // the window (rendered by the scene graph, so a locked phone does not matter).
+        view->setColor(Qt::black);  // Silica's light-on-dark text, as on the phone
+        view->show();
+        QTest::qWaitForWindowExposed(view.get(), 3000);
+        QQuickItem *flick = slider->parentItem();
+        while (flick && !flick->property("contentY").isValid()) flick = flick->parentItem();
+        if (flick) {
+            const QPointF at = slider->mapToItem(flick->property("contentItem").value<QQuickItem *>(), QPointF());
+            flick->setProperty("contentY", qMax<qreal>(0, at.y() - 500));
+            QTest::qWait(300);
+        }
+        require(view->grabWindow().save(QString::fromLocal8Bit(qgetenv("SAILPLAY_SETTINGS_SHOT"))), "settings picture not saved");
+    }
+    // The user's write path: tap the groove at 50 % and release (Silica takes the
+    // value from the handle position on release, then our onReleased saves it).
+    {
+        // A window tall enough for the whole page, so the slider is on screen unscrolled.
+        const QSize size = view->size();
+        view->resize(720, 4000);
+        QTest::qWait(300);
+        require(slider->property("leftMargin").isValid() && slider->property("_grooveWidth").isValid(),
+            "Silica Slider geometry properties changed; adapt the tap position");
+        const qreal left = slider->property("leftMargin").toReal();
+        const qreal groove = slider->property("_grooveWidth").toReal();
+        const QPointF local(left + groove * (50 - 25) / (80 - 25), slider->height() / 2);
+        const QPoint target = slider->mapToScene(local).toPoint();
+        QTest::mousePress(view.get(), Qt::LeftButton, Qt::NoModifier, target);
+        QTest::qWait(50);
+        QTest::mouseRelease(view.get(), Qt::LeftButton, Qt::NoModifier, target);
+        QTest::qWait(100);
+        std::fprintf(stderr, "KEYBOARD_SIZE_SLIDER_TAP at=%d,%d value=%g stored=%d\n", target.x(), target.y(),
+            slider->property("value").toReal(), controller.keyboardHeightPercent());
+        require(controller.keyboardHeightPercent() == 50, "slider release did not save the keyboard size");
+        view->resize(size);
+    }
+    std::printf("KEYBOARD_SIZE_PHONE_UI_PASS value=%d text=%s\n", qRound(slider->property("value").toReal()),
+        qPrintable(slider->property("valueText").toString()));
+
+    // Car settings panel: the - / value / + row changes the value in 5 % steps.
+    controller.setKeyboardHeightPercent(60);
+    QQuickView carView;
+    carView.resize(1280, 720);
+    carView.rootContext()->setContextProperty("carController", &controller);
+    QQmlComponent component(carView.engine());
+    component.setData("import QtQuick 2.0\nItem { width: 1280; height: 720\n"
+        " CarPalette { id: carPalette }\n"
+        " CarSettingsPanel { anchors.fill: parent; palette: carPalette } }\n",
+        QUrl::fromLocalFile(uiDirectory + QStringLiteral("/probe.qml")));
+    QObject *root = component.create(carView.rootContext());
+    require(root, qPrintable(QStringLiteral("car settings panel failed to load: ") + component.errorString()));
+    QQuickItem *rootItem = qobject_cast<QQuickItem *>(root);
+    QQuickItem *minus = findItem(rootItem, QStringLiteral("carSettingsKeyboard_0"));
+    QQuickItem *plus = findItem(rootItem, QStringLiteral("carSettingsKeyboard_2"));
+    require(minus && plus, "keyboard size buttons missing on the car settings panel");
+    auto press = [&](QQuickItem *button) {
+        for (QQuickItem *child : button->childItems()) {
+            if (QByteArray(child->metaObject()->className()).contains("MouseArea")) {
+                require(child->property("enabled").toBool(), "keyboard size button disabled");
+                QQmlExpression click(QQmlEngine::contextForObject(child), child, QStringLiteral("clicked(null)"));
+                click.evaluate();
+                require(!click.hasError(), "keyboard size button click failed");
+                return;
+            }
+        }
+        throw std::runtime_error("keyboard size button has no touch area");
+    };
+    press(minus);
+    require(controller.keyboardHeightPercent() == 55, "car minus button did not lower the size by 5");
+    press(plus);
+    press(plus);
+    require(controller.keyboardHeightPercent() == 65, "car plus button did not raise the size by 5");
+    controller.setKeyboardHeightPercent(80);
+    QTest::qWait(40);
+    require(plus->opacity() < 1.0, "plus button not dimmed at the maximum");
+    for (QQuickItem *child : plus->childItems())
+        // MouseArea's own "enabled" property decides whether it takes touches.
+        if (QByteArray(child->metaObject()->className()).contains("MouseArea"))
+            require(!child->property("enabled").toBool(), "plus button still takes touches at the maximum");
+    std::printf("KEYBOARD_SIZE_CAR_UI_PASS value=%d\n", controller.keyboardHeightPercent());
+    delete root;
+
+    // Last, because the error notice it leaves changes the phone page's layout.
+    // Root ignores folder permissions, so the failure cannot be produced there.
+    if (geteuid() == 0) {
+        std::puts("KEYBOARD_SIZE_FAILED_WRITE_SKIPPED running as root");
+        return;
+    }
+    // A failed write: the folder is read-only, so QSettings cannot replace the file.
+    controller.setKeyboardHeightPercent(55);
+    const QString folder = QFileInfo(path).absolutePath();
+    const QFileDevice::Permissions folderPermissions = QFile::permissions(folder);
+    require(QFile::setPermissions(folder, QFileDevice::ReadOwner | QFileDevice::ExeOwner), "could not make the config folder read-only");
+    QSignalSpy failed(&controller, SIGNAL(keyboardHeightPercentChanged()));
+    controller.setKeyboardHeightPercent(70);
+    const int afterFailure = controller.keyboardHeightPercent();
+    const QString error = controller.serviceError();
+    QFile::setPermissions(folder, folderPermissions);
+    std::fprintf(stderr, "KEYBOARD_SIZE_FAILED_WRITE value=%d error=%s signals=%d\n", afterFailure, qPrintable(error), failed.count());
+    require(afterFailure == 55, "an unsaved keyboard size is still reported after a failed write");
+    require(error == controller.tr("Could not save the car keyboard size"), "a failed keyboard size write is not surfaced");
+    require(failed.count() == 1, "controls are not told to re-read after a failed write");
+    require(CarUiController(nullptr, false).keyboardHeightPercent() == 55, "a failed write changed the stored keyboard size");
+    std::puts("KEYBOARD_SIZE_FAILED_WRITE_PASS value-kept error-shown controls-reread");
+}
+
 static void verifyDashboardUi()
 {
     const QString directory = QString::fromLocal8Bit(qgetenv("SAILPLAY_THEME_UI_DIR"));
@@ -383,6 +543,7 @@ int main(int argc, char **argv)
         verifyWeatherState(directory.path());
         verifyThemeState(directory.path());
         verifySettingsUi();
+        verifyKeyboardSize(directory.path());
         if (!qgetenv("SAILPLAY_DASHBOARD_FIXTURE").isEmpty()) verifyDashboardUi();
         return 0;
     } catch (const std::exception &error) {
