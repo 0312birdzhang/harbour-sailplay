@@ -173,6 +173,31 @@ app; wl_surface's default full input region must not be used in that case.
 Do not force `QT_WAYLAND_SHELL_INTEGRATION=wl-shell`: this Qt 5.6 build crashes
 inside initializeShellIntegration with that newer plugin key.
 
+The Jolla keyboard sizes its keys from the display's short side (Silica
+`Screen.width`, taken from the Wayland output and always the portrait width:
+a 320x240 output gives `Screen.width` 240), as on a phone in landscape
+(`KeyboardGeometry.qml`: `keyHeightLandscape: 58*verticalScale`,
+`verticalScale = Screen.width/480`). On a 1920x720 car display that is about
+60 % of the height, and Qt's scale factor cannot change the ratio because the
+keys scale with the logical screen. The compositor therefore shrinks the
+keyboard overlay uniformly, bottom-centred, so its keys (Maliit's
+`MOUSE_REGION`) take at most `Keyboard/heightPercent` of the display height:
+`~/.config/sailplay/display.ini`, 25–80, default 40. It is read each time the
+keyboard opens, so a change needs no restart:
+
+```ini
+[Keyboard]
+heightPercent=45
+```
+
+Touches reach the keys through the overlay item's scale; applications still
+receive Maliit's unscaled input-method area, so they may move content up more
+than needed, never less. The compositor logs
+`input-method keys <h> of <H> px high (scale <s>)`; the keyboard fixture reads it,
+maps its taps and fails when the keys exceed the limit. It runs the compositor
+with a home of its own, so the owner's setting never changes the result;
+`--height-percent N` tests a setting (the limit then follows it).
+
 Device validation used a synthetic Qt Quick input window on the actual
 1920x720 virtual compositor: type ni, commit U+4F60, backspace, commit again,
 hide the keyboard and reopen it. All assertions passed, and the phone's

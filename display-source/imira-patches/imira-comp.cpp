@@ -892,17 +892,35 @@ public:
                     const QSize size = item->surface()->size();
                     if (size.isEmpty()) return;
                     item->setSize(QSizeF(size));
-                    const qreal scale = qMin(qreal(m_width)/size.width(), qreal(m_height)/size.height());
+                    const qreal base = qMin(qreal(m_width)/size.width(), qreal(m_height)/size.height());
+                    const QVariant region = item->surface()->windowProperties().value(QStringLiteral("MOUSE_REGION"));
+                    const int keysHeight = region.canConvert<QRegion>()
+                        ? region.value<QRegion>().boundingRect().height() : 0;
+                    const qreal scale = base * keyboardShrink(keysHeight * base);
+                    // Scale around the top-left corner: QQuickItem scales around its centre
+                    // by default, which would push the shrunk keyboard off the bottom edge.
+                    item->setTransformOrigin(QQuickItem::TopLeft);
                     item->setScale(scale);
+                    // Bottom-centred: the keys sit at the bottom of Maliit's full-screen
+                    // surface, so they stay on the car display's bottom edge.
                     item->setPosition(QPointF((m_width-size.width()*scale)/2,
                                              m_height-size.height()*scale));
+                    if (keysHeight > 0)
+                        // QString::number is locale-independent (printf's %f writes "0,766"
+                        // under a German locale), so tests can parse the line.
+                        fprintf(stderr, "imira-comp: input-method keys %d of %d px high (scale %s)\n",
+                                qRound(keysHeight * scale), m_height,
+                                qPrintable(QString::number(scale, 'f', 3)));
                 };
                 fit();
-                auto updateRegion = [safeSurface, panel]() {
+                auto updateRegion = [safeSurface, panel, fit]() {
                     if (!safeSurface || !panel) return;
                     const QVariant value = safeSurface->windowProperties().value(QStringLiteral("MOUSE_REGION"));
-                    if (value.canConvert<QRegion>())
-                        panel->setVisible(!value.value<QRegion>().isEmpty());
+                    if (value.canConvert<QRegion>()) {
+                        const bool shown = !value.value<QRegion>().isEmpty();
+                        if (shown) fit();
+                        panel->setVisible(shown);
+                    }
                 };
                 updateRegion();
                 QObject::connect(surface, &QWaylandSurface::windowPropertyChanged, item,
@@ -1127,6 +1145,23 @@ public:
     }
 
     bool isInputPanel(QWaylandSurfaceItem *item) const { return m_inputPanels.contains(item); }
+
+    // Jolla's keyboard sizes its keys from the display's short side, as on a phone in
+    // landscape, so on a wide car display its keys take about 60 % of the height and
+    // hide the search field. Shrink the overlay uniformly so the keys use at most
+    // Keyboard/heightPercent of the display height (display.ini, 25-80, default 40;
+    // read each time the keyboard opens, so a change needs no restart).
+    qreal keyboardShrink(qreal keysHeight) const
+    {
+        if (keysHeight <= 0 || m_height <= 0) return 1.0;
+        QSettings user(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);
+        bool ok = false;
+        int percent = user.value(QStringLiteral("Keyboard/heightPercent"), 40).toInt(&ok);
+        if (!ok) percent = 40;
+        percent = qBound(25, percent, 80);
+        const qreal target = m_height * percent / 100.0;
+        return keysHeight > target ? target / keysHeight : 1.0;
+    }
 
     void removeContent(QWaylandSurfaceItem *item)
     {
