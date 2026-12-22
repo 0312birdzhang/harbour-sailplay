@@ -1,6 +1,6 @@
 Name: harbour-sailplay
 Version: 0.2.1
-Release: 5
+Release: 6
 Summary: SailfishOS wireless CarPlay and Android Auto phone with virtual display
 License: GPL-3.0-or-later
 Source0: %{name}-%{version}.tar.bz2
