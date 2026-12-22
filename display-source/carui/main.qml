@@ -306,8 +306,14 @@ Window {
             readonly property real splitRightTop: Math.max(musicQueueButton.y + musicQueueButton.height,
                 musicBrowseButton.y + musicBrowseButton.height) + 20
             readonly property real splitRightH: Math.max(0, height - splitRightTop - 28)
-            readonly property real splitLyricsH: showLyrics ? Math.min(180, splitRightH * 0.36) : 0
-            readonly property real splitArtSize: Math.max(0, Math.min(splitRightW,
+            // Very wide screens (3:1) leave an empty band between the controls and
+            // the height-limited artwork: show the lyrics there, large, instead
+            // of four small lines under the artwork.
+            readonly property real wideArtSize: Math.max(0, Math.min(splitRightW, splitRightH, width * .18))
+            readonly property real wideLyricsW: width - 16 - wideArtSize - 32 - splitRightX
+            readonly property bool wideLyrics: splitMusic && showLyrics && wideLyricsW >= 420
+            readonly property real splitLyricsH: showLyrics && !wideLyrics ? Math.min(180, splitRightH * 0.36) : 0
+            readonly property real splitArtSize: wideLyrics ? wideArtSize : Math.max(0, Math.min(splitRightW,
                 showLyrics ? splitRightH - splitLyricsH - 16 : splitRightH))
             readonly property real splitBottomY: showLyrics
                 ? height - 28
@@ -625,7 +631,7 @@ Window {
                 width: musicCard.splitArtSize
                 height: width
                 x: musicCard.width - 16 - width
-                y: musicCard.showLyrics
+                y: musicCard.showLyrics && !musicCard.wideLyrics
                     ? musicCard.splitRightTop
                     : musicCard.splitRightTop + Math.max(0, (musicCard.splitRightH - height) / 2)
                 radius: 20
@@ -658,9 +664,13 @@ Window {
             }
             Loader {
                 active: musicCard.showLyrics
-                x: musicCard.splitMusic ? fullScreenArtwork.x : lockscreenMusic.x
-                width: musicCard.splitMusic ? fullScreenArtwork.width : lockscreenMusic.width
-                y: musicCard.splitMusic ? fullScreenArtwork.y + fullScreenArtwork.height + 16
+                objectName: "musicLyricsLoader"
+                x: musicCard.wideLyrics ? musicCard.splitRightX
+                    : musicCard.splitMusic ? fullScreenArtwork.x : lockscreenMusic.x
+                width: musicCard.wideLyrics ? musicCard.wideLyricsW
+                    : musicCard.splitMusic ? fullScreenArtwork.width : lockscreenMusic.width
+                y: musicCard.wideLyrics ? musicCard.splitRightTop
+                    : musicCard.splitMusic ? fullScreenArtwork.y + fullScreenArtwork.height + 16
                     : musicProgress.y + musicProgress.height + (carController.musicActive ? 8 : 24)
                 height: Math.max(0, musicCard.height - y - 24)
                 sourceComponent: LyricsPanel {
@@ -668,7 +678,7 @@ Window {
                     player: musicProgress.player
                     positionSeconds: musicProgress.positionSeconds
                     trackKey: musicProgress.trackKey
-                    expanded: carController.musicActive && !musicCard.splitMusic
+                    expanded: carController.musicActive && (!musicCard.splitMusic || musicCard.wideLyrics)
                 }
             }
             Text {
