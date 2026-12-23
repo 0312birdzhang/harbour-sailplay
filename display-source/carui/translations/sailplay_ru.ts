@@ -169,6 +169,18 @@
       <translation>Частота кадров</translation>
     </message>
     <message>
+      <source>Car keyboard size</source>
+      <translation>Размер клавиатуры в авто</translation>
+    </message>
+    <message>
+      <source>%1 % (default)</source>
+      <translation>%1 % (по умолчанию)</translation>
+    </message>
+    <message>
+      <source>%1 %</source>
+      <translation>%1 %</translation>
+    </message>
+    <message>
       <source>Map</source>
       <translation>Карта</translation>
     </message>
@@ -801,6 +813,10 @@ Start music on your phone</source>
   </context>
   <context>
     <name>CarUiController</name>
+    <message>
+      <source>Could not save the car keyboard size</source>
+      <translation>Не удалось сохранить размер клавиатуры в авто</translation>
+    </message>
     <message>
       <source>Car connection request failed; see sailplay-reconnect service log.</source>
       <translation>Не удалось подключиться к автомобилю; см. журнал службы sailplay-reconnect.</translation>

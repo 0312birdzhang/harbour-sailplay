@@ -165,6 +165,18 @@
       <translation>帧率</translation>
     </message>
     <message>
+      <source>Car keyboard size</source>
+      <translation>车机键盘大小</translation>
+    </message>
+    <message>
+      <source>%1 % (default)</source>
+      <translation>%1 %（默认）</translation>
+    </message>
+    <message>
+      <source>%1 %</source>
+      <translation>%1 %</translation>
+    </message>
+    <message>
       <source>Map</source>
       <translation>地图</translation>
     </message>
@@ -801,6 +813,10 @@ Start music on your phone</source>
   </context>
   <context>
     <name>CarUiController</name>
+    <message>
+      <source>Could not save the car keyboard size</source>
+      <translation>无法保存车机键盘大小</translation>
+    </message>
     <message>
       <source>Car connection request failed; see sailplay-reconnect service log.</source>
       <translation>连接车机失败，请查看 sailplay-reconnect 服务日志。</translation>

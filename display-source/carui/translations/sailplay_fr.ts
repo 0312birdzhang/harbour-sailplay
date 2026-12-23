@@ -169,6 +169,18 @@
       <translation>Fréquence d’images</translation>
     </message>
     <message>
+      <source>Car keyboard size</source>
+      <translation>Taille du clavier de la voiture</translation>
+    </message>
+    <message>
+      <source>%1 % (default)</source>
+      <translation>%1 % (par défaut)</translation>
+    </message>
+    <message>
+      <source>%1 %</source>
+      <translation>%1 %</translation>
+    </message>
+    <message>
       <source>Map</source>
       <translation>Carte</translation>
     </message>
@@ -801,6 +813,10 @@ Lancez la musique sur votre téléphone</translation>
   </context>
   <context>
     <name>CarUiController</name>
+    <message>
+      <source>Could not save the car keyboard size</source>
+      <translation>Impossible d’enregistrer la taille du clavier de la voiture</translation>
+    </message>
     <message>
       <source>Car connection request failed; see sailplay-reconnect service log.</source>
       <translation>Échec de la connexion au véhicule ; consultez le journal du service sailplay-reconnect.</translation>
