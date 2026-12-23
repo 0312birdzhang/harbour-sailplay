@@ -840,17 +840,40 @@ class AudioOnlyReconnect:
     Sailplay start, so a plain car radio never loops.
     """
 
-    def __init__(self, authenticated=None):
+    # A head unit that starts CarPlay itself reads the phone's SDP and opens the
+    # iAP2 channel within a few seconds of its link coming up; disconnecting it
+    # earlier interrupts exactly that and it then stays away.
+    GRACE_SECONDS = 8
+
+    def __init__(self, authenticated=None, clock=time.monotonic):
         self.authenticated = authenticated or authenticated_head_unit
+        self.clock = clock
         self.done = set()
+        self.connected_at = {}
+
+    def connected(self, device):
+        self.connected_at[str(device)] = self.clock()
+
+    def disconnected(self, device):
+        self.connected_at.pop(str(device), None)
 
     def should_reconnect(self, device, error_name, connected):
         if error_name != PROFILE_UNAVAILABLE or not connected or not device:
+            return False
+        since = self.connected_at.get(str(device))
+        if since is not None and self.clock() - since < self.GRACE_SECONDS:
             return False
         if str(device) in self.done or not self.authenticated(device):
             return False
         self.done.add(str(device))
         return True
+
+
+def seed_connected(objects, gate):
+    """Record devices whose link was already up before the signal subscription."""
+    for path, interfaces in objects.items():
+        if interfaces.get('org.bluez.Device1', {}).get('Connected'):
+            gate.connected(str(path))
 
 
 def reconnect_head_unit(device, schedule, delay_ms=2000):
@@ -1086,6 +1109,11 @@ def main():
                 logging.info('Bluetooth power changed; rebuilding phone advertisement and profiles')
                 loop.quit()
                 return
+            if interface == 'org.bluez.Device1' and 'Connected' in changed:
+                if changed['Connected']:
+                    audio_only.connected(str(path))
+                else:
+                    audio_only.disconnected(str(path))
             if interface == 'org.bluez.Device1' and 'Connected' in changed and not changed['Connected']:
                 ignored.discard(str(path))
                 rejections.pop(str(path), None)
@@ -1104,6 +1132,15 @@ def main():
         bus.add_signal_receiver(device_changed, signal_name='PropertiesChanged',
                                 dbus_interface='org.freedesktop.DBus.Properties',
                                 bus_name='org.bluez', path_keyword='path')
+        # A head unit whose link came up while the service was starting sent its
+        # Connected signal before the subscription: give it the grace period too.
+        try:
+            objects = dbus.Interface(bus.get_object('org.bluez', '/'),
+                                     'org.freedesktop.DBus.ObjectManager').GetManagedObjects()
+        except dbus.DBusException as error:
+            logging.warning('could not read connected devices at start: %s', error)
+            objects = {}
+        seed_connected(objects, audio_only)
         GLib.idle_add(connect)
         # A failed attempt must not require another Bluetooth Connected signal.
         def retry():

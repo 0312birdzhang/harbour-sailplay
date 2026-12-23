@@ -39,6 +39,36 @@ class AudioOnlyReconnectTests(unittest.TestCase):
         # None of these used up the one reconnect.
         self.assertTrue(gate.should_reconnect(HEAD_UNIT, module.PROFILE_UNAVAILABLE, True))
 
+    def test_no_reconnect_while_the_head_unit_may_still_open_carplay(self):
+        now = [100.0]
+        gate = module.AudioOnlyReconnect(authenticated=lambda device: True, clock=lambda: now[0])
+        gate.connected(HEAD_UNIT)
+        now[0] += 1
+        self.assertFalse(gate.should_reconnect(HEAD_UNIT, module.PROFILE_UNAVAILABLE, True))
+        now[0] += module.AudioOnlyReconnect.GRACE_SECONDS
+        self.assertTrue(gate.should_reconnect(HEAD_UNIT, module.PROFILE_UNAVAILABLE, True))
+
+    def test_a_new_connection_restarts_the_grace_period(self):
+        now = [0.0]
+        gate = module.AudioOnlyReconnect(authenticated=lambda device: True, clock=lambda: now[0])
+        gate.connected(HEAD_UNIT)
+        now[0] = 50.0
+        gate.disconnected(HEAD_UNIT)
+        gate.connected(HEAD_UNIT)
+        now[0] = 51.0
+        self.assertFalse(gate.should_reconnect(HEAD_UNIT, module.PROFILE_UNAVAILABLE, True))
+
+    def test_links_up_before_the_subscription_get_the_grace_period(self):
+        now = [10.0]
+        gate = module.AudioOnlyReconnect(authenticated=lambda device: True, clock=lambda: now[0])
+        module.seed_connected({
+            HEAD_UNIT: {'org.bluez.Device1': {'Connected': True}},
+            '/org/bluez/hci1/dev_OTHER': {'org.bluez.Device1': {'Connected': False}},
+            '/org/bluez/hci1': {'org.bluez.Adapter1': {}},
+        }, gate)
+        self.assertEqual(list(gate.connected_at), [HEAD_UNIT])
+        self.assertFalse(gate.should_reconnect(HEAD_UNIT, module.PROFILE_UNAVAILABLE, True))
+
     def test_default_check_is_the_pinned_accessory_lookup(self):
         self.assertIs(module.AudioOnlyReconnect().authenticated, module.authenticated_head_unit)
 
