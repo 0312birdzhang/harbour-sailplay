@@ -62,6 +62,7 @@
 #include "musichost.h"
 #include "diagnosticslogging.h"
 #include "inputdismissal.h"
+#include "appsupporticon.h"
 
 static const char *kSystemConfig = "/opt/sailplay/carui-apps.conf";
 static volatile sig_atomic_t g_stopRequested = 0;
@@ -1173,7 +1174,11 @@ public:
         if (id.isEmpty() || id.contains(QLatin1Char('/'))) return QString();
         if (const AvailableApp *app = findAvailable(musicApplicationId(id))) return app->icon;
         QSettings desktop(QStringLiteral("/usr/share/applications/") + id + QStringLiteral(".desktop"), QSettings::IniFormat);
-        return resolveIcon(desktop.value(QStringLiteral("Desktop Entry/Icon")).toString());
+        const QString icon = resolveIcon(desktop.value(QStringLiteral("Desktop Entry/Icon")).toString());
+        if (!icon.isEmpty()) return icon;
+        // Android App Support players: the launcher is user-local.
+        return resolveIcon(appSupportLauncherIcon(id,
+            QDir::home().filePath(QStringLiteral(".local/share/applications"))));
     }
     Q_INVOKABLE void rememberMusicPlayer(const QString &service) {
         if (!isLocalMusicService(service)) return;
