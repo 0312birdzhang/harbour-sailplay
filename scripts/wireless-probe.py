@@ -825,6 +825,54 @@ def airplay_link(sock, stop, local_name='SailfishOS', local_address=None,
           paired_pin_path=pin_path, transport='airplay', on_hid=on_hid)
 
 
+PROFILE_UNAVAILABLE = 'org.bluez.Error.BREDR.ProfileUnavailable'
+
+
+class AudioOnlyReconnect:
+    """Decide when to reconnect a head unit that is connected for audio only.
+
+    Some head units start wireless CarPlay only themselves, right after their
+    Bluetooth link comes up, and only if the phone's SDP lists the Sailplay
+    record at that moment. Connected while Sailplay was stopped, they stay on
+    HFP/A2DP, offer no iAP2 channel, and ConnectProfile answers
+    ProfileUnavailable. A reconnect makes them look again. Only for a head
+    unit that has authenticated as a CarPlay receiver before, and only once per
+    Sailplay start, so a plain car radio never loops.
+    """
+
+    def __init__(self, authenticated=None):
+        self.authenticated = authenticated or authenticated_head_unit
+        self.done = set()
+
+    def should_reconnect(self, device, error_name, connected):
+        if error_name != PROFILE_UNAVAILABLE or not connected or not device:
+            return False
+        if str(device) in self.done or not self.authenticated(device):
+            return False
+        self.done.add(str(device))
+        return True
+
+
+def reconnect_head_unit(device, schedule, delay_ms=2000):
+    """Disconnect a Device1 interface and connect it again after delay_ms."""
+    def connected(error=None):
+        if error is not None:
+            logging.warning('head unit reconnect failed: %s %s', error.get_dbus_name(), str(error))
+        else:
+            logging.info('head unit reconnected; waiting for it to offer CarPlay')
+
+    def connect_again():
+        device.Connect(reply_handler=connected, error_handler=connected, timeout=20)
+        return False
+
+    def disconnected(error=None):
+        if error is not None:
+            logging.warning('head unit disconnect failed: %s %s', error.get_dbus_name(), str(error))
+        schedule(delay_ms, connect_again)
+
+    device.Disconnect(reply_handler=disconnected, error_handler=disconnected, timeout=10)
+
+
 def bluez_restarted(name, new_owner):
     """True when a NameOwnerChanged signal announces a new bluetoothd."""
     return str(name) == 'org.bluez' and bool(str(new_owner))
@@ -888,6 +936,7 @@ def main():
     ignored = set()
     rejections = {}
     profile_power = ProfileConnectionPower()
+    audio_only = AudioOnlyReconnect()
 
     def mark_unsupported(device_path):
         ignored.add(device_path)
@@ -991,6 +1040,19 @@ def main():
                 connecting[0] = False
                 if error:
                     logging.warning('CarPlay profile connection failed target=%s: %s %s', args.device, error.get_dbus_name(), str(error))
+                    try:
+                        still_connected = bool(dbus.Interface(bus.get_object('org.bluez', args.device),
+                            'org.freedesktop.DBus.Properties').Get('org.bluez.Device1', 'Connected'))
+                    except dbus.DBusException as state_error:
+                        # The gate is not used up; the next attempt 10 s later asks again.
+                        logging.info('head unit connection state unavailable target=%s: %s',
+                                     args.device, state_error.get_dbus_name())
+                        still_connected = False
+                    if audio_only.should_reconnect(args.device, error.get_dbus_name(), still_connected):
+                        logging.info('head unit is connected for audio only; reconnecting it once so it offers '
+                                     'CarPlay again target=%s', args.device)
+                        reconnect_head_unit(dbus.Interface(bus.get_object('org.bluez', args.device),
+                                                           'org.bluez.Device1'), GLib.timeout_add)
                 else:
                     logging.info('CarPlay profile connection requested')
             try:

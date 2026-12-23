@@ -99,7 +99,12 @@ def main():
             # SDP establishes the authenticated ACL link even while the receiver
             # is reopening its AA listener after the Bluetooth reconnect event.
             wake_android_auto(local, remote)
-        elif not connected:
+        else:
+            if connected:
+                # A head unit that is already connected for audio only offers
+                # CarPlay again only after a fresh Bluetooth connection.
+                device.Disconnect(timeout=10)
+                time.sleep(2)
             try:
                 device.Connect(timeout=20)
             except dbus.DBusException as error:

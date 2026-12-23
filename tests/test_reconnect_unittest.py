@@ -43,7 +43,7 @@ class ConfiguredHeadUnitTests(unittest.TestCase):
         service = Path(__file__).resolve().parents[1] / 'rpm' / 'sailplay.service'
         self.assertNotIn('--device', service.read_text())
 
-    def test_reconnect_wakes_android_auto_and_preserves_connected_carplay_profiles(self):
+    def test_reconnect_wakes_android_auto_and_reconnects_connected_carplay_head_units(self):
         target = '/org/bluez/hci1/dev_3C_28_6D_2C_FC_2E'
         adapter = '/org/bluez/hci1'
         for protocol, connected in (('android-auto', True), ('android-auto', False),
@@ -60,6 +60,7 @@ class ConfiguredHeadUnitTests(unittest.TestCase):
                 with patch.dict('sys.modules', {'dbus': dbus}), \
                         patch.object(module.subprocess, 'check_output', return_value='ExecStart=projection-service.py'), \
                         patch.object(module.subprocess, 'run'), \
+                        patch.object(module.time, 'sleep'), \
                         patch.object(module, 'select_adapter', return_value=(adapter, target)), \
                         patch.object(module, 'selected_protocol', return_value=protocol), \
                         patch.object(module, 'projection_target', return_value=target), \
@@ -79,8 +80,9 @@ class ConfiguredHeadUnitTests(unittest.TestCase):
                     else:
                         device.Disconnect.assert_not_called()
                 elif connected:
-                    device.Connect.assert_not_called()
-                    device.Disconnect.assert_not_called()
+                    # Connected for audio only: a fresh connection makes the head unit offer CarPlay.
+                    device.Disconnect.assert_called_once_with(timeout=10)
+                    device.Connect.assert_called_once_with(timeout=20)
                     sdp.assert_not_called()
                 else:
                     device.Connect.assert_called_once_with(timeout=20)
