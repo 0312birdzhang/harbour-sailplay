@@ -56,6 +56,42 @@ def wake_android_auto(local, remote):
             time.sleep(.5)
 
 
+PHONE_UUID = '00000000-deca-fade-deca-deafdecacafe'
+CARPLAY_RECORD_TIMEOUT = 15
+
+
+def wait_for_carplay_record(adapter_properties, timeout=CARPLAY_RECORD_TIMEOUT,
+                            clock=time.monotonic, sleep=time.sleep):
+    """Wait until the adapter lists the Sailplay CarPlay service; True when it does."""
+    deadline = clock() + timeout
+    while True:
+        try:
+            uuids = adapter_properties.Get('org.bluez.Adapter1', 'UUIDs')
+            if PHONE_UUID in [str(uuid).lower() for uuid in uuids]:
+                return True
+        except Exception as error:  # BlueZ restarting, or not a list yet
+            logging.debug('adapter UUIDs unavailable: %s', error)
+        if clock() >= deadline:
+            return False
+        sleep(.5)
+
+
+def wait_until_connected(device_properties, timeout=3, clock=None, sleep=None):
+    """A crossed attempt fails before the head unit's own connection completes."""
+    clock = clock or time.monotonic
+    sleep = sleep or time.sleep
+    deadline = clock() + timeout
+    while True:
+        try:
+            if bool(device_properties.Get('org.bluez.Device1', 'Connected')):
+                return True
+        except Exception as error:
+            logging.debug('head unit state unavailable: %s', error)
+        if clock() >= deadline:
+            return False
+        sleep(.25)
+
+
 def main():
     import dbus
     command = subprocess.check_output(['systemctl', 'show', 'sailplay.service',
@@ -89,6 +125,7 @@ def main():
     device_properties = dbus.Interface(bus.get_object('org.bluez', target), 'org.freedesktop.DBus.Properties')
     # Retire the existing session before waking the receiver's Bluetooth listener.
     subprocess.run(['systemctl', 'stop', 'sailplay.service'], check=True, timeout=60)
+    connect_carplay = False
     try:
         connected = device_properties.Get('org.bluez.Device1', 'Connected')
         if android_auto:
@@ -99,14 +136,32 @@ def main():
             # SDP establishes the authenticated ACL link even while the receiver
             # is reopening its AA listener after the Bluetooth reconnect event.
             wake_android_auto(local, remote)
-        elif not connected:
-            try:
-                device.Connect(timeout=20)
-            except dbus.DBusException as error:
-                if error.get_dbus_name() != 'org.bluez.Error.AlreadyConnected':
-                    raise
+        else:
+            # A connected head unit is left alone here: the restarted service
+            # reconnects it once if it stays on audio only (AudioOnlyReconnect
+            # in wireless-probe.py). A second disconnect from this helper races
+            # with that one and with the head unit's own reconnect, and the head
+            # unit then never offers CarPlay.
+            connect_carplay = not connected
     finally:
         subprocess.run(['systemctl', 'start', 'sailplay.service'], check=True, timeout=60)
+    if connect_carplay:
+        # Head units that start CarPlay themselves look for the Sailplay record
+        # in the phone's SDP when the link comes up, so connect a disconnected
+        # one only once the restarted service has registered it.
+        if not wait_for_carplay_record(props):
+            logging.warning('Sailplay CarPlay record not registered after %ds; connecting anyway',
+                            CARPLAY_RECORD_TIMEOUT)
+        try:
+            device.Connect(timeout=20)
+        except dbus.DBusException as error:
+            # The head unit may connect by itself at the same moment; BlueZ then
+            # answers the crossed attempt with a generic failure.
+            if error.get_dbus_name() not in ('org.bluez.Error.AlreadyConnected',
+                                             'org.bluez.Error.InProgress'):
+                logging.warning('head unit connect failed: %s %s', error.get_dbus_name(), str(error))
+                if not wait_until_connected(device_properties):
+                    raise
     if android_auto:
         remember_head_unit(target, LAST_HEAD_UNIT)
     else:
