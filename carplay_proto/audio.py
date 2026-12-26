@@ -200,7 +200,16 @@ class AudioSender:
     def __init__(self,client,shared,info,epoch_offset_secs=None):
         aac_mask, _ = select_audio_format_mask(info, 102, 'media', 'output')
         pcm_mask, _ = select_audio_format_mask(info, 100, 'media', 'output')
-        if aac_mask & 8388608:
+        try:
+            from .session import selected_audio_format
+            pref = selected_audio_format()
+        except Exception:
+            pref = 'auto'
+        if pref == 'pcm' and (pcm_mask & 32768):
+            self.aac, self.sample_rate, self.audio_format = False, 48000, 32768
+        elif pref == 'pcm' and (pcm_mask & 2048):
+            self.aac, self.sample_rate, self.audio_format = False, 44100, 2048
+        elif aac_mask & 8388608:
             self.aac, self.sample_rate, self.audio_format = True, 48000, 8388608
         elif aac_mask & 4194304:
             self.aac, self.sample_rate, self.audio_format = True, 44100, 4194304

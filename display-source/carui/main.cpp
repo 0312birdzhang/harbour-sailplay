@@ -775,6 +775,14 @@ class CarUiController : public QObject
     Q_PROPERTY(int projectionProtocolIndex READ projectionProtocolIndex NOTIFY projectionProtocolChanged)
     Q_PROPERTY(QString activeProjectionProtocol READ activeProjectionProtocol NOTIFY projectionProtocolChanged)
     Q_PROPERTY(QString projectionConnectionState READ projectionConnectionState NOTIFY projectionProtocolChanged)
+    Q_PROPERTY(QVariantMap projectionSession READ projectionSession NOTIFY projectionProtocolChanged)
+    Q_PROPERTY(QVariantList savedHeadUnits READ savedHeadUnits NOTIFY projectionProtocolChanged)
+    Q_PROPERTY(QVariantList headUnitProfiles READ headUnitProfiles CONSTANT)
+    Q_PROPERTY(QString selectedHeadUnitProfileId READ selectedHeadUnitProfileId NOTIFY projectionProtocolChanged)
+    Q_PROPERTY(QVariantMap selectedHeadUnitProfile READ selectedHeadUnitProfile NOTIFY projectionProtocolChanged)
+    Q_PROPERTY(int audioFormatIndex READ audioFormatIndex NOTIFY projectionProtocolChanged)
+    Q_PROPERTY(int videoEncoderIndex READ videoEncoderIndex NOTIFY projectionProtocolChanged)
+    Q_PROPERTY(int videoCodecIndex READ videoCodecIndex NOTIFY projectionProtocolChanged)
     Q_PROPERTY(bool dashboardActive READ dashboardActive NOTIFY currentAppChanged)
     Q_PROPERTY(bool dayTheme READ dayTheme NOTIFY themeSettingsChanged)
     Q_PROPERTY(QString dayStart READ dayStart NOTIFY themeSettingsChanged)
@@ -1696,6 +1704,202 @@ public:
         if (protocol == QStringLiteral("carplay")) return QStringLiteral("CarPlay");
         if (protocol == QStringLiteral("android-auto")) return QStringLiteral("Android Auto");
         return QString();
+    }
+
+    QVariantMap projectionSession() const
+    {
+        QVariantMap map;
+        QSettings state(QStringLiteral("/run/sailplay-projection.ini"), QSettings::IniFormat);
+        state.setIniCodec("UTF-8");
+        state.beginGroup(QStringLiteral("Projection"));
+        map.insert(QStringLiteral("state"), state.value(QStringLiteral("state"), QStringLiteral("idle")).toString());
+        map.insert(QStringLiteral("protocol"), state.value(QStringLiteral("protocol")).toString());
+        map.insert(QStringLiteral("connectedAt"), state.value(QStringLiteral("connectedAt"), 0).toLongLong());
+        map.insert(QStringLiteral("deviceName"), state.value(QStringLiteral("deviceName")).toString());
+        map.insert(QStringLiteral("deviceModel"), state.value(QStringLiteral("deviceModel")).toString());
+        map.insert(QStringLiteral("stage"), state.value(QStringLiteral("stage")).toString());
+        map.insert(QStringLiteral("controlReady"), state.value(QStringLiteral("controlReady"), 0).toInt() != 0);
+        map.insert(QStringLiteral("videoReady"), state.value(QStringLiteral("videoReady"), 0).toInt() != 0);
+        map.insert(QStringLiteral("audioReady"), state.value(QStringLiteral("audioReady"), 0).toInt() != 0);
+        map.insert(QStringLiteral("declaredDisplay"), state.value(QStringLiteral("declaredDisplay")).toString());
+        map.insert(QStringLiteral("outputDisplay"), state.value(QStringLiteral("outputDisplay")).toString());
+        map.insert(QStringLiteral("videoFps"), state.value(QStringLiteral("videoFps")).toString());
+        map.insert(QStringLiteral("videoBitrateMbps"), state.value(QStringLiteral("videoBitrateMbps")).toString());
+        map.insert(QStringLiteral("videoFrames"), state.value(QStringLiteral("videoFrames")).toString());
+        map.insert(QStringLiteral("audioBitrateMbps"), state.value(QStringLiteral("audioBitrateMbps")).toString());
+        map.insert(QStringLiteral("audioPackets"), state.value(QStringLiteral("audioPackets")).toString());
+        state.endGroup();
+        return map;
+    }
+
+    QVariantList savedHeadUnits() const
+    {
+        QFile file(QDir::homePath() + QStringLiteral("/.config/sailplay/headunits.json"));
+        if (!file.open(QIODevice::ReadOnly)) return QVariantList();
+        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+        if (!doc.isArray()) return QVariantList();
+        return doc.array().toVariantList();
+    }
+
+    QVariantList headUnitProfiles() const
+    {
+        const QStringList candidates = {
+            QStringLiteral("/opt/sailplay/carui/headunit-profiles.json"),
+            QCoreApplication::applicationDirPath() + QStringLiteral("/headunit-profiles.json")
+        };
+        for (const QString &path : candidates) {
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly)) continue;
+            const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+            if (doc.isArray()) return doc.array().toVariantList();
+        }
+        return QVariantList();
+    }
+
+    QString selectedHeadUnitProfileId() const
+    {
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        return settings.value(QStringLiteral("Projection/headUnitProfile"), QStringLiteral("generic")).toString();
+    }
+
+    QVariantMap selectedHeadUnitProfile() const
+    {
+        const QString currentId = selectedHeadUnitProfileId();
+        const QVariantList profiles = headUnitProfiles();
+        for (const QVariant &item : profiles) {
+            const QVariantMap map = item.toMap();
+            if (map.value(QStringLiteral("id")).toString() == currentId)
+                return map;
+        }
+        return profiles.isEmpty() ? QVariantMap() : profiles.first().toMap();
+    }
+
+    Q_INVOKABLE void setHeadUnitProfile(const QString &profileId)
+    {
+        if (profileId.trimmed().isEmpty()) return;
+        QDir().mkpath(QDir::homePath() + QStringLiteral("/.config/sailplay"));
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        settings.setValue(QStringLiteral("Projection/headUnitProfile"), profileId.trimmed());
+        settings.sync();
+        emit projectionProtocolChanged();
+    }
+
+    int audioFormatIndex() const
+    {
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        const QStringList fmts = {QStringLiteral("auto"), QStringLiteral("pcm"), QStringLiteral("aac")};
+        return qMax(0, fmts.indexOf(settings.value(QStringLiteral("Projection/audioFormat"), QStringLiteral("auto")).toString()));
+    }
+
+    Q_INVOKABLE void setAudioFormat(int index)
+    {
+        if (index < 0 || index > 2) return;
+        QDir().mkpath(QDir::homePath() + QStringLiteral("/.config/sailplay"));
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        const QStringList fmts = {QStringLiteral("auto"), QStringLiteral("pcm"), QStringLiteral("aac")};
+        settings.setValue(QStringLiteral("Projection/audioFormat"), fmts.at(index));
+        settings.sync();
+        emit projectionProtocolChanged();
+    }
+
+    int videoEncoderIndex() const
+    {
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        const QStringList encs = {QStringLiteral("auto"), QStringLiteral("droidmedia"), QStringLiteral("x264")};
+        return qMax(0, encs.indexOf(settings.value(QStringLiteral("Projection/videoEncoder"), QStringLiteral("auto")).toString()));
+    }
+
+    Q_INVOKABLE void setVideoEncoder(int index)
+    {
+        if (index < 0 || index > 2) return;
+        QDir().mkpath(QDir::homePath() + QStringLiteral("/.config/sailplay"));
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        const QStringList encs = {QStringLiteral("auto"), QStringLiteral("droidmedia"), QStringLiteral("x264")};
+        settings.setValue(QStringLiteral("Projection/videoEncoder"), encs.at(index));
+        settings.sync();
+        emit projectionProtocolChanged();
+    }
+
+    int videoCodecIndex() const
+    {
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        return settings.value(QStringLiteral("Projection/videoCodec"), QStringLiteral("h264")).toString() == QStringLiteral("hevc") ? 1 : 0;
+    }
+
+    Q_INVOKABLE void setVideoCodec(int index)
+    {
+        if (index < 0 || index > 1) return;
+        QDir().mkpath(QDir::homePath() + QStringLiteral("/.config/sailplay"));
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        settings.setValue(QStringLiteral("Projection/videoCodec"), index == 1 ? QStringLiteral("hevc") : QStringLiteral("h264"));
+        settings.sync();
+        emit projectionProtocolChanged();
+    }
+
+    Q_INVOKABLE void forgetHeadUnit(const QString &name)
+    {
+        const QString path = QDir::homePath() + QStringLiteral("/.config/sailplay/headunits.json");
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) return;
+        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+        file.close();
+        if (!doc.isArray()) return;
+        QJsonArray kept;
+        for (const QJsonValue &val : doc.array()) {
+            const QJsonObject obj = val.toObject();
+            if (obj.value(QStringLiteral("name")).toString() != name)
+                kept.append(obj);
+        }
+        if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            file.write(QJsonDocument(kept).toJson(QJsonDocument::Indented));
+            file.close();
+        }
+        emit projectionProtocolChanged();
+    }
+
+    Q_INVOKABLE bool clearPairingCache()
+    {
+        bool ok = true;
+        const QStringList paths = {
+            QStringLiteral("/tmp/sailplay-airplay-identity.json"),
+            QDir::homePath() + QStringLiteral("/.config/sailplay/headunits.json")
+        };
+        for (const QString &p : paths) {
+            if (QFile::exists(p) && !QFile::remove(p))
+                ok = false;
+        }
+        emit projectionProtocolChanged();
+        return ok;
+    }
+
+    Q_INVOKABLE QString exportDiagnosticLog()
+    {
+        const QString dirPath = QDir::homePath() + QStringLiteral("/Documents");
+        QDir().mkpath(dirPath);
+        const QString filePath = dirPath + QStringLiteral("/sailplay-diag-")
+            + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"))
+            + QStringLiteral(".log");
+        QFile out(filePath);
+        if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            return QString();
+        out.write("=== Sailplay Session State ===\n");
+        QFile stateFile(QStringLiteral("/run/sailplay-projection.ini"));
+        if (stateFile.open(QIODevice::ReadOnly)) {
+            out.write(stateFile.readAll());
+            out.write("\n");
+        }
+        out.write("=== sailplay.service journal (last 200 lines) ===\n");
+        QProcess proc;
+        proc.start(QStringLiteral("/bin/journalctl"),
+                   QStringList() << QStringLiteral("-u") << QStringLiteral("sailplay.service")
+                                 << QStringLiteral("-n") << QStringLiteral("200")
+                                 << QStringLiteral("--no-pager"));
+        if (proc.waitForFinished(5000)) {
+            out.write(proc.readAllStandardOutput());
+            out.write(proc.readAllStandardError());
+        }
+        out.close();
+        return filePath;
     }
 
     Q_INVOKABLE void setProjectionProtocol(int index)

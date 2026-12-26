@@ -46,6 +46,7 @@ int main(int argc, char **argv)
     const char *outPath = nullptr;
     const char *inputMode = "screen";
     const char *encoderMode = "x264";
+    const char *codecMode = "h264";
     for (int i = 1; i < argc - 1; i++) {
         std::string a = argv[i];
         if (a == "--width") width = atoi(argv[++i]);
@@ -56,6 +57,7 @@ int main(int argc, char **argv)
         else if (a == "--out") outPath = argv[++i];
         else if (a == "--input") inputMode = argv[++i];
         else if (a == "--encoder") encoderMode = argv[++i];
+        else if (a == "--codec") codecMode = argv[++i];
     }
     if (fps <= 0) fps = 30;
     if (width <= 0 || height <= 0) {
@@ -95,17 +97,18 @@ int main(int argc, char **argv)
     X264Encoder swEnc;
     bool useHw = false;
     bool useNV12 = false;
+    const bool wantHevc = (strcmp(codecMode, "hevc") == 0);
 
-    if (strcmp(encoderMode, "droidmedia") == 0 || strcmp(encoderMode, "auto") == 0) {
-        if (hwEnc.init(width, height, fps, bitrate, onEncoded)) {
+    if (wantHevc || strcmp(encoderMode, "droidmedia") == 0 || strcmp(encoderMode, "auto") == 0) {
+        if (hwEnc.init(width, height, fps, bitrate, onEncoded, wantHevc)) {
             useHw = true;
             useNV12 = hwEnc.wantsNV12();
-            fprintf(stderr, "sailplay-capture: using droidmedia HW encoder (%s)\n",
-                    useNV12 ? "NV12" : "I420");
+            fprintf(stderr, "sailplay-capture: using droidmedia HW encoder (%s, %s)\n",
+                    wantHevc ? "HEVC" : "H.264", useNV12 ? "NV12" : "I420");
         } else {
-            fprintf(stderr, "sailplay-capture: droidmedia init failed: %s\n",
-                    hwEnc.lastError().c_str());
-            if (strcmp(encoderMode, "droidmedia") == 0) {
+            fprintf(stderr, "sailplay-capture: droidmedia init failed (%s): %s\n",
+                    wantHevc ? "HEVC" : "H.264", hwEnc.lastError().c_str());
+            if (wantHevc || strcmp(encoderMode, "droidmedia") == 0) {
                 if (out != stdout) fclose(out);
                 return 1;
             }

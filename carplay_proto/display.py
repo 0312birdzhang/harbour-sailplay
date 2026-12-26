@@ -63,9 +63,10 @@ def child_pids(parent, proc='/proc'):
     return sorted(children)
 
 class AnnexBFrames:
-    def __init__(self):
+    def __init__(self, codec='h264'):
+        self.codec = codec
         self.buffer = b''
-        self.sps = self.pps = None
+        self.vps = self.sps = self.pps = None
         self.current = []
         self.started = False
 
@@ -80,28 +81,66 @@ class AnnexBFrames:
             nal=self.buffer[left.end():right.start()]
             if not nal:
                 continue
-            kind=nal[0]&31
-            if kind in (7,8):
-                if kind==7:
-                    self.sps=nal
-                else:
-                    self.pps=nal
-            elif kind in (1,5):
-                if len(nal)<2:
-                    raise ValueError('truncated slice')
-                if nal[1]&128 and self.current:
-                    frames.append(self.current)
-                    self.current=[]
-                if kind==5 and self.sps and self.pps:
-                    self.started=True
-                if self.started:
-                    self.current.append(nal)
+            if self.codec == 'hevc':
+                if len(nal) < 3:
+                    continue
+                kind = (nal[0] >> 1) & 0x3F
+                if kind == 32:
+                    self.vps = nal
+                elif kind == 33:
+                    self.sps = nal
+                elif kind == 34:
+                    self.pps = nal
+                elif (0 <= kind <= 9) or (16 <= kind <= 21):
+                    if (nal[2] & 0x80) and self.current:
+                        frames.append(self.current)
+                        self.current = []
+                    if (16 <= kind <= 21) and self.vps and self.sps and self.pps:
+                        self.started = True
+                    if self.started:
+                        self.current.append(nal)
+            else:
+                kind=nal[0]&31
+                if kind in (7,8):
+                    if kind==7:
+                        self.sps=nal
+                    else:
+                        self.pps=nal
+                elif kind in (1,5):
+                    if len(nal)<2:
+                        raise ValueError('truncated slice')
+                    if nal[1]&128 and self.current:
+                        frames.append(self.current)
+                        self.current=[]
+                    if kind==5 and self.sps and self.pps:
+                        self.started=True
+                    if self.started:
+                        self.current.append(nal)
         if matches:
             self.buffer=self.buffer[matches[-1].start():]
         return frames
 
     def config(self):
         import struct
+        if self.codec == 'hevc':
+            if not self.vps or not self.sps or not self.pps:
+                raise ValueError('capture HEVC configuration missing')
+            # ISO/IEC 14496-15 HEVCDecoderConfigurationRecord (23-byte header + VPS/SPS/PPS)
+            header = bytearray(23)
+            header[0] = 1        # configurationVersion
+            header[1] = 0x01     # Main profile
+            header[12] = 120     # general_level_idc (4.0)
+            header[13] = 0xF0
+            header[15] = 0xFC
+            header[16] = 0xFD    # chromaFormat=1 (4:2:0)
+            header[17] = 0xF8    # bitDepthLumaMinus8=0
+            header[18] = 0xF8    # bitDepthChromaMinus8=0
+            header[21] = 0x0F    # lengthSizeMinusOne=3 (4-byte NAL lengths)
+            header[22] = 3       # numOfArrays (VPS, SPS, PPS)
+            out = bytes(header)
+            for ntype, nalu in ((32, self.vps), (33, self.sps), (34, self.pps)):
+                out += bytes([0x80 | ntype]) + struct.pack('>HH', 1, len(nalu)) + nalu
+            return out
         if not self.sps or not self.pps:
             raise ValueError('capture configuration missing')
         s,p=self.sps,self.pps
@@ -272,8 +311,16 @@ class DisplayPipeline:
                     'QT_IM_MODULE=Maliit MALIIT_SERVER_ADDRESS=unix:path=/run/user/100000/sailplay-maliit/socket '
                     'QT_QPA_PLATFORM=wayland '
                     'WAYLAND_DISPLAY=imira-comp-0 /opt/sailplay/carui/carui /opt/sailplay/carui/main.qml {} {}'.format(self.width,self.height))
+        try:
+            from .session import selected_video_encoder
+            encoder_mode = selected_video_encoder()
+        except Exception:
+            encoder_mode = 'auto'
+        self.codec = os.environ.get('SAILPLAY_ACTIVE_VIDEO_CODEC', 'h264')
+        if self.codec not in ('h264', 'hevc'):
+            self.codec = 'h264'
         self.capture=self.launch('capture','env XDG_RUNTIME_DIR=/run/user/100000 /opt/sailplay/sailplay-capture '
-                    '--input shm --encoder auto --out '+self.fifo+' --width {} --height {} --fps {} --bitrate {}'.format(
+                    '--input shm --encoder {} --codec {} --out '.format(encoder_mode, self.codec)+self.fifo+' --width {} --height {} --fps {} --bitrate {}'.format(
                         self.encoded_width,self.encoded_height,self.fps,4000000*self.fps//30))
         print('Sailife virtual UI/capture started; dedicated projection FIFO',flush=True)
         return self
@@ -321,7 +368,7 @@ class DisplayPipeline:
         return drained
 
     def frames(self,seconds):
-        parser=AnnexBFrames()
+        parser=AnnexBFrames(codec=getattr(self, 'codec', 'h264'))
         deadline=time.monotonic()+seconds if seconds else float('inf')
         last_data=time.monotonic()
         while time.monotonic()<deadline:

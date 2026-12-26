@@ -466,6 +466,15 @@ def main():
                                 features = public_info.get('extendedFeatures')
                                 if isinstance(features, list) and 'viewAreas' in features:
                                     setup['features'] = ['viewAreas']
+                        try:
+                            from carplay_proto.session import selected_video_codec
+                            prefer_hevc = (selected_video_codec() == 'hevc')
+                        except Exception:
+                            prefer_hevc = False
+                        if prefer_hevc:
+                            setup.setdefault('features', [])
+                            if 'hevc' not in setup['features']:
+                                setup['features'].append('hevc')
                         stage = 'initial-setup'
                         setup_started = time.monotonic()
                         print('Encrypted initial SETUP request={}'.format(json.dumps({
@@ -480,9 +489,12 @@ def main():
                             setup_status,len(setup_body),public_headers,(time.monotonic()-setup_started)*1000),flush=True)
                         if setup_status == 200:
                             setup_info = plistlib.loads(setup_body)
-                            print('Initial SETUP response keys={} eventPort={} timingPort={} skipRecord={} hasEmbeddedInfo={}'.format(
+                            enabled_feats = setup_info.get('enabledFeatures')
+                            hevc_accepted = prefer_hevc and isinstance(enabled_feats, list) and 'hevc' in enabled_feats
+                            os.environ['SAILPLAY_ACTIVE_VIDEO_CODEC'] = 'hevc' if hevc_accepted else 'h264'
+                            print('Initial SETUP response keys={} eventPort={} timingPort={} skipRecord={} hasEmbeddedInfo={} hevcAccepted={}'.format(
                                 sorted(setup_info), setup_info.get('eventPort'), setup_info.get('timingPort'),
-                                setup_info.get('skipRecord'), isinstance(setup_info.get('info'), dict)),flush=True)
+                                setup_info.get('skipRecord'), isinstance(setup_info.get('info'), dict), hevc_accepted),flush=True)
                         stage = 'encrypted-info'
                         status, headers, body = client.request('GET', '/info', plistlib.dumps({}, fmt=plistlib.FMT_BINARY),
                             {'Content-Type':'application/x-apple-binary-plist','User-Agent':'AirPlay/566.25.21'})
@@ -495,6 +507,23 @@ def main():
                         raise
                 if status == 200:
                     info = plistlib.loads(body)
+                    hu_name = info.get('name') or info.get('model') or session.get('ssid') or ''
+                    hu_model = info.get('model') or ''
+                    declared_display = ''
+                    displays = info.get('displays')
+                    if isinstance(displays, list) and displays and isinstance(displays[0], dict):
+                        d0 = displays[0]
+                        dw, dh, dfps = d0.get('widthPixels'), d0.get('heightPixels'), d0.get('maxFPS')
+                        if dw and dh:
+                            declared_display = '{}x{}'.format(dw, dh) + (' · {} FPS'.format(dfps) if dfps else '')
+                    media_lease.update_telemetry(
+                        force=True,
+                        deviceName=hu_name,
+                        deviceModel=hu_model,
+                        stage='Control ready',
+                        controlReady=1,
+                        declaredDisplay=declared_display,
+                    )
                     if collection_enabled():
                         descriptor = os.open('/tmp/sailplay-hu-info.plist', os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
                         os.fchmod(descriptor, 0o600)
@@ -512,6 +541,12 @@ def main():
                             stage = 'initial-setup'
                             raise RuntimeError('Encrypted initial SETUP rejected status={}'.format(setup_status))
                         stage = 'media-session'
+                        media_lease.update_telemetry(
+                            force=True,
+                            stage='Streaming',
+                            videoReady=1,
+                            audioReady=1,
+                        )
                         from carplay_proto.videodemo import run_demo
                         os.utime(restore_clock, None)
                         run_demo(client,address,interface,verified.shared,setup_info,info,demo_path,

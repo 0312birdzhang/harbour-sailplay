@@ -4,6 +4,7 @@ import fcntl
 import json
 import os
 import tempfile
+import time
 import uuid
 
 
@@ -11,6 +12,7 @@ LOCK_PATH = '/run/sailplay-media.lock'
 STATUS_PATH = '/run/sailplay-projection.ini'
 FALLBACK_PATH = '/run/sailplay-carplay-fallback.json'
 SETTINGS_PATH = '/home/defaultuser/.config/sailplay/projection.ini'
+HEADUNITS_PATH = '/home/defaultuser/.config/sailplay/headunits.json'
 PROTOCOLS = ('auto', 'carplay', 'android-auto')
 
 
@@ -25,6 +27,27 @@ def selected_protocol(path=SETTINGS_PATH):
     if protocol not in PROTOCOLS:
         raise ValueError('invalid projection protocol setting')
     return protocol
+
+
+def selected_audio_format(path=SETTINGS_PATH):
+    settings = configparser.ConfigParser()
+    settings.read(path)
+    fmt = settings.get('Projection', 'audioFormat', fallback='auto').strip().lower()
+    return fmt if fmt in ('auto', 'pcm', 'aac') else 'auto'
+
+
+def selected_video_encoder(path=SETTINGS_PATH):
+    settings = configparser.ConfigParser()
+    settings.read(path)
+    enc = settings.get('Projection', 'videoEncoder', fallback='auto').strip().lower()
+    return enc if enc in ('auto', 'droidmedia', 'x264') else 'auto'
+
+
+def selected_video_codec(path=SETTINGS_PATH):
+    settings = configparser.ConfigParser()
+    settings.read(path)
+    codec = settings.get('Projection', 'videoCodec', fallback='h264').strip().lower()
+    return codec if codec in ('h264', 'hevc') else 'h264'
 
 
 def read_owner(descriptor):
@@ -61,6 +84,8 @@ class SessionLease:
         self.identity = uuid.uuid4().hex
         self.state = {}
         self.previous = {}
+        self.telemetry = {}
+        self._last_telemetry_write = 0.0
 
     def acquire(self, expected=None):
         """A restore job supplies the identity of the session that created it."""
@@ -113,17 +138,28 @@ class SessionLease:
             if os.path.exists(temporary):
                 os.unlink(temporary)
         if self.status_path is not None:
-            descriptor, temporary = tempfile.mkstemp(prefix='.sailplay-projection-',
-                                                      dir=os.path.dirname(self.status_path))
-            try:
-                with os.fdopen(descriptor, 'w') as stream:
-                    stream.write('[Projection]\nprotocol={}\nstate={}\n'.format(
-                        self.protocol, self.state['phase']))
-                    os.fchmod(stream.fileno(), 0o644)
-                os.replace(temporary, self.status_path)
-            finally:
-                if os.path.exists(temporary):
-                    os.unlink(temporary)
+            self._write_status_file()
+
+    def _write_status_file(self):
+        if self.status_path is None:
+            return
+        descriptor, temporary = tempfile.mkstemp(prefix='.sailplay-projection-',
+                                                  dir=os.path.dirname(self.status_path))
+        try:
+            with os.fdopen(descriptor, 'w') as stream:
+                stream.write('[Projection]\nprotocol={}\nstate={}\n'.format(
+                    self.protocol, self.state.get('phase', 'idle')))
+                for key, value in self.telemetry.items():
+                    if value is None:
+                        continue
+                    safe = str(value).replace('\r', ' ').replace('\n', ' ')
+                    stream.write('{}={}\n'.format(key, safe))
+                os.fchmod(stream.fileno(), 0o644)
+            os.replace(temporary, self.status_path)
+            self._last_telemetry_write = time.monotonic()
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
 
     def update(self, **values):
         previous = self.state
@@ -135,7 +171,37 @@ class SessionLease:
             raise
 
     def phase(self, value):
+        if value == 'projecting' and 'connectedAt' not in self.telemetry:
+            self.telemetry['connectedAt'] = int(time.time())
+        elif value == 'idle':
+            self.telemetry.clear()
         self.update(phase=value)
+
+    def update_telemetry(self, force=False, **values):
+        changed = False
+        for key, value in values.items():
+            if value is None:
+                if key in self.telemetry:
+                    del self.telemetry[key]
+                    changed = True
+            elif self.telemetry.get(key) != value:
+                self.telemetry[key] = value
+                changed = True
+        if not changed or self.descriptor is None:
+            return
+        now = time.monotonic()
+        if force or (now - self._last_telemetry_write) >= 1.0:
+            self._write_status_file()
+        if values.get('deviceName'):
+            try:
+                record_head_unit(
+                    name=values.get('deviceName'),
+                    model=values.get('deviceModel') or self.telemetry.get('deviceModel', ''),
+                    protocol=self.protocol,
+                    declared_display=values.get('declaredDisplay') or self.telemetry.get('declaredDisplay', ''),
+                )
+            except Exception:
+                pass
 
     def streaming(self):
         """Record once that this session reached media streaming."""
@@ -219,3 +285,41 @@ def clear_carplay_fallback(device=None, path=FALLBACK_PATH):
     if target in devices:
         devices.discard(target)
         _write_fallback_devices(devices, path)
+
+
+def record_head_unit(name, model='', protocol='', declared_display='', path=HEADUNITS_PATH):
+    clean_name = str(name or '').strip()
+    if not clean_name:
+        return
+    directory = os.path.dirname(path) or '.'
+    os.makedirs(directory, exist_ok=True)
+    items = []
+    try:
+        with open(path, 'r', encoding='utf-8') as stream:
+            loaded = json.load(stream)
+            if isinstance(loaded, list):
+                items = [x for x in loaded if isinstance(x, dict) and x.get('name')]
+    except (FileNotFoundError, OSError, ValueError):
+        items = []
+    items = [x for x in items if x.get('name') != clean_name]
+    items.insert(0, {
+        'name': clean_name,
+        'model': str(model or '').strip(),
+        'protocol': str(protocol or '').strip(),
+        'declaredDisplay': str(declared_display or '').strip(),
+        'lastConnected': int(time.time()),
+    })
+    items = items[:10]
+    data = json.dumps(items, ensure_ascii=False, indent=2).encode('utf-8')
+    descriptor, temporary = tempfile.mkstemp(prefix='.sailplay-headunits-', dir=directory)
+    try:
+        with os.fdopen(descriptor, 'wb') as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+            if hasattr(os, 'fchmod'):
+                os.fchmod(stream.fileno(), 0o644)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)

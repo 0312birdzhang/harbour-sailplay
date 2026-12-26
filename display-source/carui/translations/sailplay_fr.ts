@@ -6,48 +6,174 @@
       <source>Reset audio stream</source>
       <translation>Réinitialiser le flux audio</translation>
     </message>
-    <message><source>Connection guide</source><translation>Assistant de connexion</translation></message>
-    <message><source>Step %1 of %2</source><translation>Étape %1 sur %2</translation></message>
-    <message><source>Disclaimer</source><translation>Avertissement</translation></message>
-    <message><source>Apple CarPlay is a trademark of Apple Inc. Android Auto is a trademark of Google LLC.</source><translation>Apple CarPlay est une marque d’Apple Inc. Android Auto est une marque de Google LLC.</translation></message>
-    <message><source>Sailplay is an independent project provided as is. Compatibility and stability vary by phone and car.</source><translation>Sailplay est un projet indépendant fourni en l’état. La compatibilité et la stabilité dépendent du téléphone et du véhicule.</translation></message>
-    <message><source>Set up and troubleshoot projection only while parked. While driving, keep your attention on the road and follow local traffic laws.</source><translation>Configurez ou dépannez la projection uniquement lorsque le véhicule est stationné. En conduisant, restez attentif à la route et respectez le code de la route local.</translation></message>
-    <message><source>Prepare your car</source><translation>Préparer le véhicule</translation></message>
-    <message><source>Enable wireless CarPlay or wireless Android Auto on the car display and open its menu for adding a phone. Choose the projection protocol below.</source><translation>Activez CarPlay ou Android Auto sans fil sur l’écran du véhicule, puis ouvrez le menu d’ajout d’un téléphone. Choisissez le protocole de projection ci-dessous.</translation></message>
-    <message><source>Pair with your car</source><translation>Associer le véhicule</translation></message>
-    <message><source>Turn on Bluetooth on both devices and pair the phone with the car. Confirm that the pairing codes match. If the car is already paired, keep Bluetooth on and continue.</source><translation>Activez le Bluetooth sur les deux appareils et associez le téléphone au véhicule. Vérifiez que les codes d’association correspondent. Si le véhicule est déjà associé, laissez le Bluetooth activé et continuez.</translation></message>
-    <message><source>Open Bluetooth settings</source><translation>Paramètres Bluetooth</translation></message>
-    <message><source>Turn on Wi-Fi</source><translation>Activer le Wi-Fi</translation></message>
-    <message><source>Enable Wi-Fi on the phone and keep Bluetooth on. Sailplay receives the network details over Bluetooth and joins the car’s Wi-Fi automatically.</source><translation>Activez le Wi-Fi sur le téléphone et laissez le Bluetooth activé. Sailplay reçoit les paramètres réseau par Bluetooth et se connecte automatiquement au Wi-Fi du véhicule.</translation></message>
-    <message><source>Open Wi-Fi settings</source><translation>Paramètres Wi-Fi</translation></message>
-    <message><source>Could not open system settings. Open the settings page manually to continue.</source><translation>Impossible d’ouvrir les paramètres système. Ouvrez manuellement la page correspondante pour continuer.</translation></message>
-    <message><source>Connect to the car</source><translation>Se connecter au véhicule</translation></message>
-    <message><source>Tap Connect to start the connection and enable Finish. Select this phone on the car display if prompted.</source><translation>Appuyez sur « Connexion » pour lancer la connexion. Vous pouvez alors appuyer sur « Terminer ». Si le véhicule le demande, sélectionnez ce téléphone sur son écran.</translation></message>
-    <message><source>Connect</source><translation>Connexion</translation></message>
-    <message><source>Skip for now</source><translation>Passer pour l’instant</translation></message>
-    <message><source>Agree and continue</source><translation>Accepter et continuer</translation></message>
-    <message><source>Continue</source><translation>Continuer</translation></message>
-    <message><source>Finish</source><translation>Terminer</translation></message>
-    <message><source>Dashboard weather</source><translation>Météo du tableau de bord</translation></message>
-    <message><source>Could not save weather selection</source><translation>Impossible d’enregistrer le choix météo</translation></message>
-    <message><source>Choose a saved Weather location. Add locations in the Weather app; Sailplay uses their cached conditions.</source><translation>Choisissez un lieu enregistré dans Météo. Ajoutez des lieux dans l’application Météo ; Sailplay utilise les conditions en cache.</translation></message>
-    <message><source>Not set</source><translation>Non défini</translation></message>
-    <message><source>No saved weather locations</source><translation>Aucun lieu météo enregistré</translation></message>
-    <message><source>Weather location unavailable</source><translation>Lieu météo indisponible</translation></message>
-    <message><source>Set dashboard weather in Sailplay</source><translation>Configurez la météo du tableau de bord dans Sailplay</translation></message>
-    <message><source>Queue</source><translation>File de lecture</translation></message>
-    <message><source>Play queue (%1)</source><translation>File de lecture (%1)</translation></message>
-    <message><source>Back</source><translation>Retour</translation></message>
-    <message><source>Loading…</source><translation>Chargement…</translation></message>
-    <message><source>Queue unavailable</source><translation>File de lecture indisponible</translation></message>
-    <message><source>Queue is empty</source><translation>La file de lecture est vide</translation></message>
-    <message><source>No songs found in System Media</source><translation>Aucun morceau trouvé dans le lecteur système</translation></message>
-    <message><source>Now Playing</source><translation>Lecture en cours</translation></message>
-    <message><source>System Media</source><translation>Lecteur système</translation></message>
-    <message><source>Theme mode</source><translation>Mode du thème</translation></message>
-    <message><source>Headlight linked</source><translation>Lié aux phares</translation></message>
-    <message><source>Custom</source><translation>Personnalisé</translation></message>
-    <message><source>Uses the car's day/night signal. Phone ambience is used until the car reports its state.</source><translation>Utilise le signal jour/nuit de la voiture. L’ambiance du téléphone est utilisée jusqu’à ce que la voiture indique son état.</translation></message>
+    <message>
+      <source>Connection guide</source>
+      <translation>Assistant de connexion</translation>
+    </message>
+    <message>
+      <source>Step %1 of %2</source>
+      <translation>Étape %1 sur %2</translation>
+    </message>
+    <message>
+      <source>Disclaimer</source>
+      <translation>Avertissement</translation>
+    </message>
+    <message>
+      <source>Apple CarPlay is a trademark of Apple Inc. Android Auto is a trademark of Google LLC.</source>
+      <translation>Apple CarPlay est une marque d’Apple Inc. Android Auto est une marque de Google LLC.</translation>
+    </message>
+    <message>
+      <source>Sailplay is an independent project provided as is. Compatibility and stability vary by phone and car.</source>
+      <translation>Sailplay est un projet indépendant fourni en l’état. La compatibilité et la stabilité dépendent du téléphone et du véhicule.</translation>
+    </message>
+    <message>
+      <source>Set up and troubleshoot projection only while parked. While driving, keep your attention on the road and follow local traffic laws.</source>
+      <translation>Configurez ou dépannez la projection uniquement lorsque le véhicule est stationné. En conduisant, restez attentif à la route et respectez le code de la route local.</translation>
+    </message>
+    <message>
+      <source>Prepare your car</source>
+      <translation>Préparer le véhicule</translation>
+    </message>
+    <message>
+      <source>Enable wireless CarPlay or wireless Android Auto on the car display and open its menu for adding a phone. Choose the projection protocol below.</source>
+      <translation>Activez CarPlay ou Android Auto sans fil sur l’écran du véhicule, puis ouvrez le menu d’ajout d’un téléphone. Choisissez le protocole de projection ci-dessous.</translation>
+    </message>
+    <message>
+      <source>Pair with your car</source>
+      <translation>Associer le véhicule</translation>
+    </message>
+    <message>
+      <source>Turn on Bluetooth on both devices and pair the phone with the car. Confirm that the pairing codes match. If the car is already paired, keep Bluetooth on and continue.</source>
+      <translation>Activez le Bluetooth sur les deux appareils et associez le téléphone au véhicule. Vérifiez que les codes d’association correspondent. Si le véhicule est déjà associé, laissez le Bluetooth activé et continuez.</translation>
+    </message>
+    <message>
+      <source>Open Bluetooth settings</source>
+      <translation>Paramètres Bluetooth</translation>
+    </message>
+    <message>
+      <source>Turn on Wi-Fi</source>
+      <translation>Activer le Wi-Fi</translation>
+    </message>
+    <message>
+      <source>Enable Wi-Fi on the phone and keep Bluetooth on. Sailplay receives the network details over Bluetooth and joins the car’s Wi-Fi automatically.</source>
+      <translation>Activez le Wi-Fi sur le téléphone et laissez le Bluetooth activé. Sailplay reçoit les paramètres réseau par Bluetooth et se connecte automatiquement au Wi-Fi du véhicule.</translation>
+    </message>
+    <message>
+      <source>Open Wi-Fi settings</source>
+      <translation>Paramètres Wi-Fi</translation>
+    </message>
+    <message>
+      <source>Could not open system settings. Open the settings page manually to continue.</source>
+      <translation>Impossible d’ouvrir les paramètres système. Ouvrez manuellement la page correspondante pour continuer.</translation>
+    </message>
+    <message>
+      <source>Connect to the car</source>
+      <translation>Se connecter au véhicule</translation>
+    </message>
+    <message>
+      <source>Tap Connect to start the connection and enable Finish. Select this phone on the car display if prompted.</source>
+      <translation>Appuyez sur « Connexion » pour lancer la connexion. Vous pouvez alors appuyer sur « Terminer ». Si le véhicule le demande, sélectionnez ce téléphone sur son écran.</translation>
+    </message>
+    <message>
+      <source>Connect</source>
+      <translation>Connexion</translation>
+    </message>
+    <message>
+      <source>Skip for now</source>
+      <translation>Passer pour l’instant</translation>
+    </message>
+    <message>
+      <source>Agree and continue</source>
+      <translation>Accepter et continuer</translation>
+    </message>
+    <message>
+      <source>Continue</source>
+      <translation>Continuer</translation>
+    </message>
+    <message>
+      <source>Finish</source>
+      <translation>Terminer</translation>
+    </message>
+    <message>
+      <source>Dashboard weather</source>
+      <translation>Météo du tableau de bord</translation>
+    </message>
+    <message>
+      <source>Could not save weather selection</source>
+      <translation>Impossible d’enregistrer le choix météo</translation>
+    </message>
+    <message>
+      <source>Choose a saved Weather location. Add locations in the Weather app; Sailplay uses their cached conditions.</source>
+      <translation>Choisissez un lieu enregistré dans Météo. Ajoutez des lieux dans l’application Météo ; Sailplay utilise les conditions en cache.</translation>
+    </message>
+    <message>
+      <source>Not set</source>
+      <translation>Non défini</translation>
+    </message>
+    <message>
+      <source>No saved weather locations</source>
+      <translation>Aucun lieu météo enregistré</translation>
+    </message>
+    <message>
+      <source>Weather location unavailable</source>
+      <translation>Lieu météo indisponible</translation>
+    </message>
+    <message>
+      <source>Set dashboard weather in Sailplay</source>
+      <translation>Configurez la météo du tableau de bord dans Sailplay</translation>
+    </message>
+    <message>
+      <source>Queue</source>
+      <translation>File de lecture</translation>
+    </message>
+    <message>
+      <source>Play queue (%1)</source>
+      <translation>File de lecture (%1)</translation>
+    </message>
+    <message>
+      <source>Back</source>
+      <translation>Retour</translation>
+    </message>
+    <message>
+      <source>Loading…</source>
+      <translation>Chargement…</translation>
+    </message>
+    <message>
+      <source>Queue unavailable</source>
+      <translation>File de lecture indisponible</translation>
+    </message>
+    <message>
+      <source>Queue is empty</source>
+      <translation>La file de lecture est vide</translation>
+    </message>
+    <message>
+      <source>No songs found in System Media</source>
+      <translation>Aucun morceau trouvé dans le lecteur système</translation>
+    </message>
+    <message>
+      <source>Now Playing</source>
+      <translation>Lecture en cours</translation>
+    </message>
+    <message>
+      <source>System Media</source>
+      <translation>Lecteur système</translation>
+    </message>
+    <message>
+      <source>Theme mode</source>
+      <translation>Mode du thème</translation>
+    </message>
+    <message>
+      <source>Headlight linked</source>
+      <translation>Lié aux phares</translation>
+    </message>
+    <message>
+      <source>Custom</source>
+      <translation>Personnalisé</translation>
+    </message>
+    <message>
+      <source>Uses the car's day/night signal. Phone ambience is used until the car reports its state.</source>
+      <translation>Utilise le signal jour/nuit de la voiture. L’ambiance du téléphone est utilisée jusqu’à ce que la voiture indique son état.</translation>
+    </message>
     <message>
       <source>Connecting navigation</source>
       <translation>Connexion de la navigation</translation>
@@ -270,13 +396,34 @@ Lancez la musique sur votre téléphone</translation>
       <source>Set a location in Weather</source>
       <translation>Définir un lieu dans Météo</translation>
     </message>
-    <message><source>Car display theme</source><translation>Thème de l’écran du véhicule</translation></message>
-    <message><source>Follow phone ambience</source><translation>Suivre l’ambiance du téléphone</translation></message>
-    <message><source>Uses the light or dark car theme of the current ambience, so projected apps stay readable. Turn off to switch by time of day.</source><translation>Utilise le thème clair ou sombre de l’ambiance actuelle pour que les applications projetées restent lisibles. Désactivez pour changer selon l’heure.</translation></message>
-    <message><source>Day theme starts</source><translation>Début du thème de jour</translation></message>
-    <message><source>Night theme starts</source><translation>Début du thème de nuit</translation></message>
-    <message><source>Switches automatically using phone local time. Changes apply immediately to the car display.</source><translation>Bascule selon l’heure locale du téléphone. Les modifications sont appliquées immédiatement.</translation></message>
-    <message><source>Choose different day and night times</source><translation>Choisissez des heures différentes pour le jour et la nuit</translation></message>
+    <message>
+      <source>Car display theme</source>
+      <translation>Thème de l’écran du véhicule</translation>
+    </message>
+    <message>
+      <source>Follow phone ambience</source>
+      <translation>Suivre l’ambiance du téléphone</translation>
+    </message>
+    <message>
+      <source>Uses the light or dark car theme of the current ambience, so projected apps stay readable. Turn off to switch by time of day.</source>
+      <translation>Utilise le thème clair ou sombre de l’ambiance actuelle pour que les applications projetées restent lisibles. Désactivez pour changer selon l’heure.</translation>
+    </message>
+    <message>
+      <source>Day theme starts</source>
+      <translation>Début du thème de jour</translation>
+    </message>
+    <message>
+      <source>Night theme starts</source>
+      <translation>Début du thème de nuit</translation>
+    </message>
+    <message>
+      <source>Switches automatically using phone local time. Changes apply immediately to the car display.</source>
+      <translation>Bascule selon l’heure locale du téléphone. Les modifications sont appliquées immédiatement.</translation>
+    </message>
+    <message>
+      <source>Choose different day and night times</source>
+      <translation>Choisissez des heures différentes pour le jour et la nuit</translation>
+    </message>
     <message>
       <source>Not Playing</source>
       <translation>Aucune lecture en cours</translation>
@@ -729,27 +876,90 @@ Lancez la musique sur votre téléphone</translation>
       <source>Reconnect to apply. iOS 27 uses the experimental build identity 24A1.</source>
       <translation>Reconnectez-vous pour appliquer. iOS 27 utilise l’identifiant de build expérimental 24A1.</translation>
     </message>
-    <message><source>Loading lyrics…</source><translation>Chargement des paroles…</translation></message>
-    <message><source>No lyrics available</source><translation>Aucune parole disponible</translation></message>
-    <message><source>Player</source><translation>Lecteur</translation></message>
-    <message><source>Repeat track</source><translation>Répéter le titre</translation></message>
-    <message><source>Repeat list</source><translation>Répéter la liste</translation></message>
-    <message><source>Shuffle</source><translation>Lecture aléatoire</translation></message>
-    <message><source>Sequential</source><translation>Dans l’ordre</translation></message>
-    <message><source>Unknown caller</source><translation>Appelant inconnu</translation></message>
-    <message><source>Incoming call</source><translation>Appel entrant</translation></message>
-    <message><source>Dialing…</source><translation>Numérotation…</translation></message>
-    <message><source>On hold</source><translation>En attente</translation></message>
-    <message><source>In call</source><translation>En cours</translation></message>
-    <message><source>Decline</source><translation>Refuser</translation></message>
-    <message><source>End</source><translation>Raccrocher</translation></message>
-    <message><source>Logs are saved in %1</source><translation>Les journaux sont enregistrés dans %1</translation></message>
-    <message><source>Disabling diagnostic logs</source><translation>Désactivation des journaux de diagnostic</translation></message>
-    <message><source>Settings</source><translation>Paramètres</translation></message>
-    <message><source>Missed</source><translation>Manqué</translation></message>
-    <message><source>Incoming</source><translation>Entrant</translation></message>
-    <message><source>Outgoing</source><translation>Sortant</translation></message>
-    <message><source>Duration %1</source><translation>Durée %1</translation></message>
+    <message>
+      <source>Loading lyrics…</source>
+      <translation>Chargement des paroles…</translation>
+    </message>
+    <message>
+      <source>No lyrics available</source>
+      <translation>Aucune parole disponible</translation>
+    </message>
+    <message>
+      <source>Player</source>
+      <translation>Lecteur</translation>
+    </message>
+    <message>
+      <source>Repeat track</source>
+      <translation>Répéter le titre</translation>
+    </message>
+    <message>
+      <source>Repeat list</source>
+      <translation>Répéter la liste</translation>
+    </message>
+    <message>
+      <source>Shuffle</source>
+      <translation>Lecture aléatoire</translation>
+    </message>
+    <message>
+      <source>Sequential</source>
+      <translation>Dans l’ordre</translation>
+    </message>
+    <message>
+      <source>Unknown caller</source>
+      <translation>Appelant inconnu</translation>
+    </message>
+    <message>
+      <source>Incoming call</source>
+      <translation>Appel entrant</translation>
+    </message>
+    <message>
+      <source>Dialing…</source>
+      <translation>Numérotation…</translation>
+    </message>
+    <message>
+      <source>On hold</source>
+      <translation>En attente</translation>
+    </message>
+    <message>
+      <source>In call</source>
+      <translation>En cours</translation>
+    </message>
+    <message>
+      <source>Decline</source>
+      <translation>Refuser</translation>
+    </message>
+    <message>
+      <source>End</source>
+      <translation>Raccrocher</translation>
+    </message>
+    <message>
+      <source>Logs are saved in %1</source>
+      <translation>Les journaux sont enregistrés dans %1</translation>
+    </message>
+    <message>
+      <source>Disabling diagnostic logs</source>
+      <translation>Désactivation des journaux de diagnostic</translation>
+    </message>
+    <message>
+      <source>Settings</source>
+      <translation>Paramètres</translation>
+    </message>
+    <message>
+      <source>Missed</source>
+      <translation>Manqué</translation>
+    </message>
+    <message>
+      <source>Incoming</source>
+      <translation>Entrant</translation>
+    </message>
+    <message>
+      <source>Outgoing</source>
+      <translation>Sortant</translation>
+    </message>
+    <message>
+      <source>Duration %1</source>
+      <translation>Durée %1</translation>
+    </message>
     <message>
       <source>Check for updates</source>
       <translation>Vérifier les mises à jour</translation>
@@ -810,6 +1020,226 @@ Lancez la musique sur votre téléphone</translation>
       <source>View release page</source>
       <translation>Voir la page de publication</translation>
     </message>
+    <message>
+      <source>Choose head unit profile</source>
+      <translation>Choisir un profil d'autoradio</translation>
+    </message>
+    <message>
+      <source>My head unit</source>
+      <translation>Mon autoradio</translation>
+    </message>
+    <message>
+      <source>Head unit profile</source>
+      <translation>Profil d'autoradio</translation>
+    </message>
+    <message>
+      <source>Generic</source>
+      <translation>Générique</translation>
+    </message>
+    <message>
+      <source>Current connection</source>
+      <translation>Connexion actuelle</translation>
+    </message>
+    <message>
+      <source>Head unit</source>
+      <translation>Autoradio</translation>
+    </message>
+    <message>
+      <source>Not connected</source>
+      <translation>Non connecté</translation>
+    </message>
+    <message>
+      <source>Status</source>
+      <translation>État</translation>
+    </message>
+    <message>
+      <source>Saved head units</source>
+      <translation>Autoradios enregistrés</translation>
+    </message>
+    <message>
+      <source>No saved head units yet. Connected cars will appear here automatically.</source>
+      <translation>Aucun autoradio enregistré. Les véhicules connectés apparaîtront ici automatiquement.</translation>
+    </message>
+    <message>
+      <source>Forget head unit</source>
+      <translation>Oublier cet autoradio</translation>
+    </message>
+    <message>
+      <source>Display &amp; sound</source>
+      <translation>Affichage et son</translation>
+    </message>
+    <message>
+      <source>Sound</source>
+      <translation>Son</translation>
+    </message>
+    <message>
+      <source>Theme &amp; appearance</source>
+      <translation>Thème et apparence</translation>
+    </message>
+    <message>
+      <source>Service &amp; background</source>
+      <translation>Service et arrière-plan</translation>
+    </message>
+    <message>
+      <source>Connectivity shortcuts</source>
+      <translation>Raccourcis de connectivité</translation>
+    </message>
+    <message>
+      <source>Bluetooth settings</source>
+      <translation>Paramètres Bluetooth</translation>
+    </message>
+    <message>
+      <source>Wi-Fi settings</source>
+      <translation>Paramètres Wi-Fi</translation>
+    </message>
+    <message>
+      <source>Open</source>
+      <translation>Ouvrir</translation>
+    </message>
+    <message>
+      <source>Advanced settings</source>
+      <translation>Paramètres avancés</translation>
+    </message>
+    <message>
+      <source>Diagnostics &amp; maintenance</source>
+      <translation>Diagnostic et maintenance</translation>
+    </message>
+    <message>
+      <source>Export diagnostic log</source>
+      <translation>Exporter le journal de diagnostic</translation>
+    </message>
+    <message>
+      <source>Save recent service logs and session state to Documents</source>
+      <translation>Enregistrer les journaux récents et l'état de session dans Documents</translation>
+    </message>
+    <message>
+      <source>Export</source>
+      <translation>Exporter</translation>
+    </message>
+    <message>
+      <source>Saved: %1</source>
+      <translation>Enregistré : %1</translation>
+    </message>
+    <message>
+      <source>Failed to export diagnostic log</source>
+      <translation>Échec de l'exportation du journal de diagnostic</translation>
+    </message>
+    <message>
+      <source>Clear pairing cache</source>
+      <translation>Vider le cache d'appairage</translation>
+    </message>
+    <message>
+      <source>Remove cached AirPlay identity and saved head-unit list</source>
+      <translation>Supprimer l'identité AirPlay en cache et la liste des autoradios</translation>
+    </message>
+    <message>
+      <source>Clearing pairing cache</source>
+      <translation>Suppression du cache d'appairage</translation>
+    </message>
+    <message>
+      <source>Pairing cache cleared</source>
+      <translation>Cache d'appairage effacé</translation>
+    </message>
+    <message>
+      <source>Some cache files could not be removed</source>
+      <translation>Certains fichiers du cache n'ont pas pu être supprimés</translation>
+    </message>
+    <message>
+      <source>Application</source>
+      <translation>Application</translation>
+    </message>
+    <message>
+      <source>Software updates</source>
+      <translation>Mises à jour</translation>
+    </message>
+    <message>
+      <source>Check</source>
+      <translation>Vérifier</translation>
+    </message>
+    <message>
+      <source>Connection stages</source>
+      <translation>Étapes de connexion</translation>
+    </message>
+    <message>
+      <source>Live session</source>
+      <translation>Session en direct</translation>
+    </message>
+    <message>
+      <source>Car display: %1</source>
+      <translation>Écran du véhicule : %1</translation>
+    </message>
+    <message>
+      <source>Output: %1 · %2 fps</source>
+      <translation>Sortie : %1 · %2 ips</translation>
+    </message>
+    <message>
+      <source>Head unit profile, protocol and connection guide</source>
+      <translation>Profil d'autoradio, protocole et guide de connexion</translation>
+    </message>
+    <message>
+      <source>Resolution, frame rate, keyboard and audio</source>
+      <translation>Résolution, fréquence, clavier et audio</translation>
+    </message>
+    <message>
+      <source>Car theme, weather, lyrics and home apps</source>
+      <translation>Thème, météo, paroles et applications d'accueil</translation>
+    </message>
+    <message>
+      <source>Background service, Bluetooth and Wi-Fi</source>
+      <translation>Service en arrière-plan, Bluetooth et Wi-Fi</translation>
+    </message>
+    <message>
+      <source>Updates and application info</source>
+      <translation>Mises à jour, diagnostic et informations</translation>
+    </message>
+    <message>
+      <source>Video encoder</source>
+      <translation>Encodeur vidéo</translation>
+    </message>
+    <message>
+      <source>Hardware H.264</source>
+      <translation>H.264 matériel</translation>
+    </message>
+    <message>
+      <source>Software H.264 (x264)</source>
+      <translation>H.264 logiciel (x264)</translation>
+    </message>
+    <message>
+      <source>Audio format</source>
+      <translation>Format audio</translation>
+    </message>
+    <message>
+      <source>PCM (uncompressed)</source>
+      <translation>PCM (non compressé)</translation>
+    </message>
+    <message>
+      <source>AAC-LC</source>
+      <translation>AAC-LC</translation>
+    </message>
+    <message>
+      <source>Reconnect to apply audio format or encoder changes. The music app stays on the phone; both screens control the same playback.</source>
+      <translation>Reconnectez-vous pour appliquer le format audio ou l'encodeur. L'application musique reste sur le téléphone.</translation>
+    </message>
+    <message>
+      <source>Video codec</source>
+      <translation>Codec vidéo</translation>
+    </message>
+    <message>
+      <source>HEVC (H.265, fallback H.264)</source>
+      <translation>HEVC (H.265, repli H.264)</translation>
+    </message>
+    <message>
+      <source>Automatic (H.264)</source>
+      <translation>Automatique (H.264)</translation>
+    </message>
+    <message>
+      <source>Car keyboard</source>
+      <translation>Clavier embarqué</translation>
+    </message>
+    <message>
+      <source>Save local connection logs for troubleshooting. Logs are never uploaded automatically even when enabled.</source>
+      <translation>Enregistre les journaux de connexion en local pour le dépannage. Les journaux ne sont jamais envoyés automatiquement, même activés.</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>
@@ -841,7 +1271,10 @@ Lancez la musique sur votre téléphone</translation>
       <source>Could not start the background player</source>
       <translation>Impossible de démarrer le lecteur en arrière-plan</translation>
     </message>
-    <message><source>Could not start playback</source><translation>Impossible de démarrer la lecture</translation></message>
+    <message>
+      <source>Could not start playback</source>
+      <translation>Impossible de démarrer la lecture</translation>
+    </message>
     <message>
       <source>Could not save map selection</source>
       <translation>Impossible d’enregistrer le choix de carte</translation>

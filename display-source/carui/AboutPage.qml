@@ -6,7 +6,15 @@ Page {
     objectName: "sailplayAboutPage"
     allowedOrientations: Orientation.All
     property int diagnosticTapCount: 0
+    property bool autoCheckUpdates: false
+    property bool autoCheckHandled: false
     readonly property bool diagnosticsUnlocked: carController.loggingEnabled || diagnosticTapCount >= 10
+    onStatusChanged: {
+        if (status === PageStatus.Active && autoCheckUpdates && !autoCheckHandled) {
+            autoCheckHandled = true
+            checkForUpdates()
+        }
+    }
     property bool checkingUpdate: false
     property string updateStatus: ""
     property bool updateStatusIsError: false

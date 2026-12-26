@@ -392,6 +392,7 @@ bool DroidMediaEncoder::loadLibrary() {
 
 bool DroidMediaEncoder::startCodec() {
     m_sliceHeight = m_height;
+    const char *mimeType = m_hevc ? "video/hevc" : "video/avc";
     int32_t level = (m_fps > 30 || (m_width * m_height > 1280 * 720))
         ? kOmxAvcLevel42 : kOmxAvcLevel31;
 
@@ -402,7 +403,7 @@ bool DroidMediaEncoder::startCodec() {
     if (m_get_color_formats) {
         DroidMediaCodecMetaDataAlt probe;
         memset(&probe, 0, sizeof(probe));
-        probe.type = "video/avc";
+        probe.type = mimeType;
         probe.width = m_width;
         probe.height = m_height;
         probe.fps = m_fps;
@@ -427,7 +428,7 @@ bool DroidMediaEncoder::startCodec() {
     for (int32_t mode : modes) {
         DroidMediaCodecEncoderMetaDataAlt meta;
         memset(&meta, 0, sizeof(meta));
-        meta.parent.type = "video/avc";
+        meta.parent.type = mimeType;
         meta.parent.width = m_width;
         meta.parent.height = m_height;
         meta.parent.fps = m_fps;
@@ -441,14 +442,16 @@ bool DroidMediaEncoder::startCodec() {
         meta.slice_height = m_sliceHeight;
         meta.max_input_size = m_width * m_sliceHeight * 3 / 2;
         meta.bitrate_mode = mode;
-        meta.codec_specific.h264.profile = kOmxAvcProfileBaseline;
-        meta.codec_specific.h264.level = level;
-        meta.codec_specific.h264.prepend_header_to_sync_frames = 1;
+        if (!m_hevc) {
+            meta.codec_specific.h264.profile = kOmxAvcProfileBaseline;
+            meta.codec_specific.h264.level = level;
+            meta.codec_specific.h264.prepend_header_to_sync_frames = 1;
+        }
 
         m_codec = m_create_encoder(&meta);
         if (m_codec) {
-            fprintf(stderr, "droidmedia-enc: created HW encoder (alt ABI, mode=%d, level=0x%x)\n",
-                    mode, level);
+            fprintf(stderr, "droidmedia-enc: created HW encoder (%s, alt ABI, mode=%d)\n",
+                    mimeType, mode);
             break;
         }
     }
@@ -457,7 +460,7 @@ bool DroidMediaEncoder::startCodec() {
         int32_t codedH = (m_height + 31) & ~31;
         DroidMediaCodecEncoderMetaData legacy;
         memset(&legacy, 0, sizeof(legacy));
-        legacy.parent.type = "video/avc";
+        legacy.parent.type = mimeType;
         legacy.parent.width = m_width;
         legacy.parent.height = codedH;
         legacy.parent.fps = m_fps;
@@ -511,13 +514,14 @@ void DroidMediaEncoder::stopCodec() {
     }
 }
 
-bool DroidMediaEncoder::init(int width, int height, int fps, int bitrate, const OutputCallback &cb) {
+bool DroidMediaEncoder::init(int width, int height, int fps, int bitrate, const OutputCallback &cb, bool useHevc) {
     std::lock_guard<std::mutex> lk(m_mtx);
     m_width = width;
     m_height = height;
     m_fps = fps;
     m_bitrate = bitrate;
     m_cb = cb;
+    m_hevc = useHevc;
     m_frameIndex = 0;
 
     if (!loadLibrary()) return false;

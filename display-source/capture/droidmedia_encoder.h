@@ -20,7 +20,7 @@ public:
 
     ~DroidMediaEncoder() { stop(); }
 
-    bool init(int width, int height, int fps, int bitrate, const OutputCallback &cb);
+    bool init(int width, int height, int fps, int bitrate, const OutputCallback &cb, bool useHevc = false);
     bool encode(const uint8_t *yuv, size_t size, bool forceIdr = false);
     // Takes ownership of malloc'd yuv buffer (freed by codec unref callback).
     bool encodeOwned(uint8_t *yuv, size_t size, bool forceIdr = false);
@@ -60,6 +60,7 @@ private:
     int m_fps = 30;
     int m_bitrate = 4000000;
     bool m_nv12 = true;
+    bool m_hevc = false;
     int64_t m_frameIndex = 0;
     std::string m_error;
     std::mutex m_mtx;

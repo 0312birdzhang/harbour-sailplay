@@ -2,48 +2,174 @@
 <TS version="2.1" language="zh_TW" sourcelanguage="en">
   <context>
     <name>Sailplay</name>
-    <message><source>Connection guide</source><translation>連線精靈</translation></message>
-    <message><source>Step %1 of %2</source><translation>第 %1 步，共 %2 步</translation></message>
-    <message><source>Disclaimer</source><translation>免責聲明</translation></message>
-    <message><source>Apple CarPlay is a trademark of Apple Inc. Android Auto is a trademark of Google LLC.</source><translation>Apple CarPlay 是 Apple Inc. 的商標。Android Auto 是 Google LLC 的商標。</translation></message>
-    <message><source>Sailplay is an independent project provided as is. Compatibility and stability vary by phone and car.</source><translation>Sailplay 是獨立專案，以現狀提供。相容性與穩定性會因手機和車載主機而異。</translation></message>
-    <message><source>Set up and troubleshoot projection only while parked. While driving, keep your attention on the road and follow local traffic laws.</source><translation>請在車輛停妥後設定投影或排除故障。行車時請專心駕駛並遵守當地交通法規。</translation></message>
-    <message><source>Prepare your car</source><translation>準備車載主機</translation></message>
-    <message><source>Enable wireless CarPlay or wireless Android Auto on the car display and open its menu for adding a phone. Choose the projection protocol below.</source><translation>在車載主機上啟用無線 CarPlay 或無線 Android Auto，並開啟新增手機的選單。接著在下方選擇投影通訊協定。</translation></message>
-    <message><source>Pair with your car</source><translation>與車載主機配對</translation></message>
-    <message><source>Turn on Bluetooth on both devices and pair the phone with the car. Confirm that the pairing codes match. If the car is already paired, keep Bluetooth on and continue.</source><translation>開啟手機與車載主機的藍牙功能，將兩台裝置配對，並確認兩端的配對碼相同。已配對時，保持藍牙開啟即可繼續。</translation></message>
-    <message><source>Open Bluetooth settings</source><translation>開啟藍牙設定</translation></message>
-    <message><source>Turn on Wi-Fi</source><translation>開啟 Wi-Fi</translation></message>
-    <message><source>Enable Wi-Fi on the phone and keep Bluetooth on. Sailplay receives the network details over Bluetooth and joins the car’s Wi-Fi automatically.</source><translation>開啟手機的 Wi-Fi，並保持藍牙開啟。Sailplay 會透過藍牙取得網路資訊，自動連線至車載主機的 Wi-Fi。</translation></message>
-    <message><source>Open Wi-Fi settings</source><translation>開啟 Wi-Fi 設定</translation></message>
-    <message><source>Could not open system settings. Open the settings page manually to continue.</source><translation>無法開啟系統設定。請手動開啟對應的設定頁面後繼續。</translation></message>
-    <message><source>Connect to the car</source><translation>連線至車載主機</translation></message>
-    <message><source>Tap Connect to start the connection and enable Finish. Select this phone on the car display if prompted.</source><translation>點選「連線」啟動投影後，即可點選「完成」。若車載主機要求選擇裝置，請選擇這部手機。</translation></message>
-    <message><source>Connect</source><translation>連線</translation></message>
-    <message><source>Skip for now</source><translation>暫不設定</translation></message>
-    <message><source>Agree and continue</source><translation>同意並繼續</translation></message>
-    <message><source>Continue</source><translation>繼續</translation></message>
-    <message><source>Finish</source><translation>完成</translation></message>
-    <message><source>Dashboard weather</source><translation>主畫面天氣</translation></message>
-    <message><source>Could not save weather selection</source><translation>無法儲存天氣選項</translation></message>
-    <message><source>Choose a saved Weather location. Add locations in the Weather app; Sailplay uses their cached conditions.</source><translation>選擇天氣應用程式中已儲存的地點。請在天氣應用程式中新增地點，Sailplay 會顯示快取的天氣。</translation></message>
-    <message><source>Not set</source><translation>未設定</translation></message>
-    <message><source>No saved weather locations</source><translation>沒有已儲存的天氣地點</translation></message>
-    <message><source>Weather location unavailable</source><translation>天氣地點無法使用</translation></message>
-    <message><source>Set dashboard weather in Sailplay</source><translation>請在 Sailplay 中設定主畫面天氣</translation></message>
-    <message><source>Queue</source><translation>播放清單</translation></message>
-    <message><source>Play queue (%1)</source><translation>播放清單（%1 首）</translation></message>
-    <message><source>Back</source><translation>返回</translation></message>
-    <message><source>Loading…</source><translation>正在載入…</translation></message>
-    <message><source>Queue unavailable</source><translation>暫時無法讀取播放清單</translation></message>
-    <message><source>Queue is empty</source><translation>播放清單為空</translation></message>
-    <message><source>No songs found in System Media</source><translation>系統媒體中沒有找到歌曲</translation></message>
-    <message><source>Now Playing</source><translation>播放中</translation></message>
-    <message><source>System Media</source><translation>系統媒體</translation></message>
-    <message><source>Theme mode</source><translation>主題模式</translation></message>
-    <message><source>Headlight linked</source><translation>大燈聯動</translation></message>
-    <message><source>Custom</source><translation>自訂</translation></message>
-    <message><source>Uses the car's day/night signal. Phone ambience is used until the car reports its state.</source><translation>依車機的日夜訊號切換亮暗。車機尚未回報狀態時使用手機氛圍。</translation></message>
+    <message>
+      <source>Connection guide</source>
+      <translation>連線精靈</translation>
+    </message>
+    <message>
+      <source>Step %1 of %2</source>
+      <translation>第 %1 步，共 %2 步</translation>
+    </message>
+    <message>
+      <source>Disclaimer</source>
+      <translation>免責聲明</translation>
+    </message>
+    <message>
+      <source>Apple CarPlay is a trademark of Apple Inc. Android Auto is a trademark of Google LLC.</source>
+      <translation>Apple CarPlay 是 Apple Inc. 的商標。Android Auto 是 Google LLC 的商標。</translation>
+    </message>
+    <message>
+      <source>Sailplay is an independent project provided as is. Compatibility and stability vary by phone and car.</source>
+      <translation>Sailplay 是獨立專案，以現狀提供。相容性與穩定性會因手機和車載主機而異。</translation>
+    </message>
+    <message>
+      <source>Set up and troubleshoot projection only while parked. While driving, keep your attention on the road and follow local traffic laws.</source>
+      <translation>請在車輛停妥後設定投影或排除故障。行車時請專心駕駛並遵守當地交通法規。</translation>
+    </message>
+    <message>
+      <source>Prepare your car</source>
+      <translation>準備車載主機</translation>
+    </message>
+    <message>
+      <source>Enable wireless CarPlay or wireless Android Auto on the car display and open its menu for adding a phone. Choose the projection protocol below.</source>
+      <translation>在車載主機上啟用無線 CarPlay 或無線 Android Auto，並開啟新增手機的選單。接著在下方選擇投影通訊協定。</translation>
+    </message>
+    <message>
+      <source>Pair with your car</source>
+      <translation>與車載主機配對</translation>
+    </message>
+    <message>
+      <source>Turn on Bluetooth on both devices and pair the phone with the car. Confirm that the pairing codes match. If the car is already paired, keep Bluetooth on and continue.</source>
+      <translation>開啟手機與車載主機的藍牙功能，將兩台裝置配對，並確認兩端的配對碼相同。已配對時，保持藍牙開啟即可繼續。</translation>
+    </message>
+    <message>
+      <source>Open Bluetooth settings</source>
+      <translation>開啟藍牙設定</translation>
+    </message>
+    <message>
+      <source>Turn on Wi-Fi</source>
+      <translation>開啟 Wi-Fi</translation>
+    </message>
+    <message>
+      <source>Enable Wi-Fi on the phone and keep Bluetooth on. Sailplay receives the network details over Bluetooth and joins the car’s Wi-Fi automatically.</source>
+      <translation>開啟手機的 Wi-Fi，並保持藍牙開啟。Sailplay 會透過藍牙取得網路資訊，自動連線至車載主機的 Wi-Fi。</translation>
+    </message>
+    <message>
+      <source>Open Wi-Fi settings</source>
+      <translation>開啟 Wi-Fi 設定</translation>
+    </message>
+    <message>
+      <source>Could not open system settings. Open the settings page manually to continue.</source>
+      <translation>無法開啟系統設定。請手動開啟對應的設定頁面後繼續。</translation>
+    </message>
+    <message>
+      <source>Connect to the car</source>
+      <translation>連線至車載主機</translation>
+    </message>
+    <message>
+      <source>Tap Connect to start the connection and enable Finish. Select this phone on the car display if prompted.</source>
+      <translation>點選「連線」啟動投影後，即可點選「完成」。若車載主機要求選擇裝置，請選擇這部手機。</translation>
+    </message>
+    <message>
+      <source>Connect</source>
+      <translation>連線</translation>
+    </message>
+    <message>
+      <source>Skip for now</source>
+      <translation>暫不設定</translation>
+    </message>
+    <message>
+      <source>Agree and continue</source>
+      <translation>同意並繼續</translation>
+    </message>
+    <message>
+      <source>Continue</source>
+      <translation>繼續</translation>
+    </message>
+    <message>
+      <source>Finish</source>
+      <translation>完成</translation>
+    </message>
+    <message>
+      <source>Dashboard weather</source>
+      <translation>主畫面天氣</translation>
+    </message>
+    <message>
+      <source>Could not save weather selection</source>
+      <translation>無法儲存天氣選項</translation>
+    </message>
+    <message>
+      <source>Choose a saved Weather location. Add locations in the Weather app; Sailplay uses their cached conditions.</source>
+      <translation>選擇天氣應用程式中已儲存的地點。請在天氣應用程式中新增地點，Sailplay 會顯示快取的天氣。</translation>
+    </message>
+    <message>
+      <source>Not set</source>
+      <translation>未設定</translation>
+    </message>
+    <message>
+      <source>No saved weather locations</source>
+      <translation>沒有已儲存的天氣地點</translation>
+    </message>
+    <message>
+      <source>Weather location unavailable</source>
+      <translation>天氣地點無法使用</translation>
+    </message>
+    <message>
+      <source>Set dashboard weather in Sailplay</source>
+      <translation>請在 Sailplay 中設定主畫面天氣</translation>
+    </message>
+    <message>
+      <source>Queue</source>
+      <translation>播放清單</translation>
+    </message>
+    <message>
+      <source>Play queue (%1)</source>
+      <translation>播放清單（%1 首）</translation>
+    </message>
+    <message>
+      <source>Back</source>
+      <translation>返回</translation>
+    </message>
+    <message>
+      <source>Loading…</source>
+      <translation>正在載入…</translation>
+    </message>
+    <message>
+      <source>Queue unavailable</source>
+      <translation>暫時無法讀取播放清單</translation>
+    </message>
+    <message>
+      <source>Queue is empty</source>
+      <translation>播放清單為空</translation>
+    </message>
+    <message>
+      <source>No songs found in System Media</source>
+      <translation>系統媒體中沒有找到歌曲</translation>
+    </message>
+    <message>
+      <source>Now Playing</source>
+      <translation>播放中</translation>
+    </message>
+    <message>
+      <source>System Media</source>
+      <translation>系統媒體</translation>
+    </message>
+    <message>
+      <source>Theme mode</source>
+      <translation>主題模式</translation>
+    </message>
+    <message>
+      <source>Headlight linked</source>
+      <translation>大燈聯動</translation>
+    </message>
+    <message>
+      <source>Custom</source>
+      <translation>自訂</translation>
+    </message>
+    <message>
+      <source>Uses the car's day/night signal. Phone ambience is used until the car reports its state.</source>
+      <translation>依車機的日夜訊號切換亮暗。車機尚未回報狀態時使用手機氛圍。</translation>
+    </message>
     <message>
       <source>Connecting navigation</source>
       <translation>正在連接導航</translation>
@@ -266,13 +392,34 @@ Start music on your phone</source>
       <source>Set a location in Weather</source>
       <translation>請在天氣中設定位置</translation>
     </message>
-    <message><source>Car display theme</source><translation>車機顯示主題</translation></message>
-    <message><source>Follow phone ambience</source><translation>跟隨手機氛圍</translation></message>
-    <message><source>Uses the light or dark car theme of the current ambience, so projected apps stay readable. Turn off to switch by time of day.</source><translation>依目前氛圍使用淺色或深色車機主題，讓投放的應用程式保持清晰易讀。關閉後依時間切換。</translation></message>
-    <message><source>Day theme starts</source><translation>白天主題開始時間</translation></message>
-    <message><source>Night theme starts</source><translation>夜間主題開始時間</translation></message>
-    <message><source>Switches automatically using phone local time. Changes apply immediately to the car display.</source><translation>依手機本地時間自動切換，修改後立即套用至車機介面。</translation></message>
-    <message><source>Choose different day and night times</source><translation>白天和夜間的開始時間不能相同</translation></message>
+    <message>
+      <source>Car display theme</source>
+      <translation>車機顯示主題</translation>
+    </message>
+    <message>
+      <source>Follow phone ambience</source>
+      <translation>跟隨手機氛圍</translation>
+    </message>
+    <message>
+      <source>Uses the light or dark car theme of the current ambience, so projected apps stay readable. Turn off to switch by time of day.</source>
+      <translation>依目前氛圍使用淺色或深色車機主題，讓投放的應用程式保持清晰易讀。關閉後依時間切換。</translation>
+    </message>
+    <message>
+      <source>Day theme starts</source>
+      <translation>白天主題開始時間</translation>
+    </message>
+    <message>
+      <source>Night theme starts</source>
+      <translation>夜間主題開始時間</translation>
+    </message>
+    <message>
+      <source>Switches automatically using phone local time. Changes apply immediately to the car display.</source>
+      <translation>依手機本地時間自動切換，修改後立即套用至車機介面。</translation>
+    </message>
+    <message>
+      <source>Choose different day and night times</source>
+      <translation>白天和夜間的開始時間不能相同</translation>
+    </message>
     <message>
       <source>Not Playing</source>
       <translation>未在播放</translation>
@@ -729,27 +876,90 @@ Start music on your phone</source>
       <source>Reconnect to apply. iOS 27 uses the experimental build identity 24A1.</source>
       <translation>重新連線後生效。iOS 27 使用實驗性組建識別碼 24A1。</translation>
     </message>
-    <message><source>Loading lyrics…</source><translation>正在載入歌詞…</translation></message>
-    <message><source>No lyrics available</source><translation>暫無歌詞</translation></message>
-    <message><source>Player</source><translation>播放器</translation></message>
-    <message><source>Repeat track</source><translation>單曲循環</translation></message>
-    <message><source>Repeat list</source><translation>列表循環</translation></message>
-    <message><source>Shuffle</source><translation>隨機播放</translation></message>
-    <message><source>Sequential</source><translation>順序播放</translation></message>
-    <message><source>Unknown caller</source><translation>未知來電</translation></message>
-    <message><source>Incoming call</source><translation>來電</translation></message>
-    <message><source>Dialing…</source><translation>正在撥號…</translation></message>
-    <message><source>On hold</source><translation>通話保留</translation></message>
-    <message><source>In call</source><translation>通話中</translation></message>
-    <message><source>Decline</source><translation>拒接</translation></message>
-    <message><source>End</source><translation>掛斷</translation></message>
-    <message><source>Logs are saved in %1</source><translation>日誌儲存在 %1</translation></message>
-    <message><source>Disabling diagnostic logs</source><translation>正在關閉診斷日誌</translation></message>
-    <message><source>Settings</source><translation>設定</translation></message>
-    <message><source>Missed</source><translation>未接</translation></message>
-    <message><source>Incoming</source><translation>撥入</translation></message>
-    <message><source>Outgoing</source><translation>撥出</translation></message>
-    <message><source>Duration %1</source><translation>時長 %1</translation></message>
+    <message>
+      <source>Loading lyrics…</source>
+      <translation>正在載入歌詞…</translation>
+    </message>
+    <message>
+      <source>No lyrics available</source>
+      <translation>暫無歌詞</translation>
+    </message>
+    <message>
+      <source>Player</source>
+      <translation>播放器</translation>
+    </message>
+    <message>
+      <source>Repeat track</source>
+      <translation>單曲循環</translation>
+    </message>
+    <message>
+      <source>Repeat list</source>
+      <translation>列表循環</translation>
+    </message>
+    <message>
+      <source>Shuffle</source>
+      <translation>隨機播放</translation>
+    </message>
+    <message>
+      <source>Sequential</source>
+      <translation>順序播放</translation>
+    </message>
+    <message>
+      <source>Unknown caller</source>
+      <translation>未知來電</translation>
+    </message>
+    <message>
+      <source>Incoming call</source>
+      <translation>來電</translation>
+    </message>
+    <message>
+      <source>Dialing…</source>
+      <translation>正在撥號…</translation>
+    </message>
+    <message>
+      <source>On hold</source>
+      <translation>通話保留</translation>
+    </message>
+    <message>
+      <source>In call</source>
+      <translation>通話中</translation>
+    </message>
+    <message>
+      <source>Decline</source>
+      <translation>拒接</translation>
+    </message>
+    <message>
+      <source>End</source>
+      <translation>掛斷</translation>
+    </message>
+    <message>
+      <source>Logs are saved in %1</source>
+      <translation>日誌儲存在 %1</translation>
+    </message>
+    <message>
+      <source>Disabling diagnostic logs</source>
+      <translation>正在關閉診斷日誌</translation>
+    </message>
+    <message>
+      <source>Settings</source>
+      <translation>設定</translation>
+    </message>
+    <message>
+      <source>Missed</source>
+      <translation>未接</translation>
+    </message>
+    <message>
+      <source>Incoming</source>
+      <translation>撥入</translation>
+    </message>
+    <message>
+      <source>Outgoing</source>
+      <translation>撥出</translation>
+    </message>
+    <message>
+      <source>Duration %1</source>
+      <translation>時長 %1</translation>
+    </message>
     <message>
       <source>Check for updates</source>
       <translation>檢查更新</translation>
@@ -810,6 +1020,226 @@ Start music on your phone</source>
       <source>View release page</source>
       <translation>檢視發佈頁面</translation>
     </message>
+    <message>
+      <source>Choose head unit profile</source>
+      <translation>選擇車機範本</translation>
+    </message>
+    <message>
+      <source>My head unit</source>
+      <translation>我的車機</translation>
+    </message>
+    <message>
+      <source>Head unit profile</source>
+      <translation>車機範本</translation>
+    </message>
+    <message>
+      <source>Generic</source>
+      <translation>通用設定</translation>
+    </message>
+    <message>
+      <source>Current connection</source>
+      <translation>目前連線</translation>
+    </message>
+    <message>
+      <source>Head unit</source>
+      <translation>車機</translation>
+    </message>
+    <message>
+      <source>Not connected</source>
+      <translation>未連線</translation>
+    </message>
+    <message>
+      <source>Status</source>
+      <translation>狀態</translation>
+    </message>
+    <message>
+      <source>Saved head units</source>
+      <translation>已儲存車機</translation>
+    </message>
+    <message>
+      <source>No saved head units yet. Connected cars will appear here automatically.</source>
+      <translation>尚無已儲存車機，連線過的車輛會自動記錄在這裡。</translation>
+    </message>
+    <message>
+      <source>Forget head unit</source>
+      <translation>忘記此車機</translation>
+    </message>
+    <message>
+      <source>Display &amp; sound</source>
+      <translation>畫面與聲音</translation>
+    </message>
+    <message>
+      <source>Sound</source>
+      <translation>聲音</translation>
+    </message>
+    <message>
+      <source>Theme &amp; appearance</source>
+      <translation>主題與外觀</translation>
+    </message>
+    <message>
+      <source>Service &amp; background</source>
+      <translation>服務與背景</translation>
+    </message>
+    <message>
+      <source>Connectivity shortcuts</source>
+      <translation>連線捷徑</translation>
+    </message>
+    <message>
+      <source>Bluetooth settings</source>
+      <translation>藍牙設定</translation>
+    </message>
+    <message>
+      <source>Wi-Fi settings</source>
+      <translation>Wi-Fi 設定</translation>
+    </message>
+    <message>
+      <source>Open</source>
+      <translation>開啟</translation>
+    </message>
+    <message>
+      <source>Advanced settings</source>
+      <translation>進階設定</translation>
+    </message>
+    <message>
+      <source>Diagnostics &amp; maintenance</source>
+      <translation>診斷與維護</translation>
+    </message>
+    <message>
+      <source>Export diagnostic log</source>
+      <translation>匯出診斷記錄</translation>
+    </message>
+    <message>
+      <source>Save recent service logs and session state to Documents</source>
+      <translation>儲存最近的服務記錄與工作階段狀態到文件目錄</translation>
+    </message>
+    <message>
+      <source>Export</source>
+      <translation>匯出</translation>
+    </message>
+    <message>
+      <source>Saved: %1</source>
+      <translation>已儲存：%1</translation>
+    </message>
+    <message>
+      <source>Failed to export diagnostic log</source>
+      <translation>匯出診斷記錄失敗</translation>
+    </message>
+    <message>
+      <source>Clear pairing cache</source>
+      <translation>清除配對快取</translation>
+    </message>
+    <message>
+      <source>Remove cached AirPlay identity and saved head-unit list</source>
+      <translation>移除快取的 AirPlay 身分與已儲存車機清單</translation>
+    </message>
+    <message>
+      <source>Clearing pairing cache</source>
+      <translation>正在清除配對快取</translation>
+    </message>
+    <message>
+      <source>Pairing cache cleared</source>
+      <translation>配對快取已清除</translation>
+    </message>
+    <message>
+      <source>Some cache files could not be removed</source>
+      <translation>部分快取檔案無法刪除</translation>
+    </message>
+    <message>
+      <source>Application</source>
+      <translation>應用程式</translation>
+    </message>
+    <message>
+      <source>Software updates</source>
+      <translation>軟體更新</translation>
+    </message>
+    <message>
+      <source>Check</source>
+      <translation>檢查</translation>
+    </message>
+    <message>
+      <source>Connection stages</source>
+      <translation>連線階段</translation>
+    </message>
+    <message>
+      <source>Live session</source>
+      <translation>即時工作階段</translation>
+    </message>
+    <message>
+      <source>Car display: %1</source>
+      <translation>車機宣告：%1</translation>
+    </message>
+    <message>
+      <source>Output: %1 · %2 fps</source>
+      <translation>視訊輸出：%1 · %2 fps</translation>
+    </message>
+    <message>
+      <source>Head unit profile, protocol and connection guide</source>
+      <translation>車機範本、協定偏好與連線精靈</translation>
+    </message>
+    <message>
+      <source>Resolution, frame rate, keyboard and audio</source>
+      <translation>解析度、影格率、鍵盤與音訊</translation>
+    </message>
+    <message>
+      <source>Car theme, weather, lyrics and home apps</source>
+      <translation>車機主題、天氣、歌詞與首頁應用</translation>
+    </message>
+    <message>
+      <source>Background service, Bluetooth and Wi-Fi</source>
+      <translation>背景服務、藍牙與 Wi-Fi</translation>
+    </message>
+    <message>
+      <source>Updates and application info</source>
+      <translation>更新檢查、記錄匯出與關於資訊</translation>
+    </message>
+    <message>
+      <source>Video encoder</source>
+      <translation>視訊編碼器</translation>
+    </message>
+    <message>
+      <source>Hardware H.264</source>
+      <translation>硬體 H.264</translation>
+    </message>
+    <message>
+      <source>Software H.264 (x264)</source>
+      <translation>軟體 H.264 (x264)</translation>
+    </message>
+    <message>
+      <source>Audio format</source>
+      <translation>音訊格式</translation>
+    </message>
+    <message>
+      <source>PCM (uncompressed)</source>
+      <translation>PCM（無損直通）</translation>
+    </message>
+    <message>
+      <source>AAC-LC</source>
+      <translation>AAC-LC</translation>
+    </message>
+    <message>
+      <source>Reconnect to apply audio format or encoder changes. The music app stays on the phone; both screens control the same playback.</source>
+      <translation>變更音訊格式或視訊編碼器後需重新連線生效。音樂應用留在手機上，雙螢幕同步控制播放。</translation>
+    </message>
+    <message>
+      <source>Video codec</source>
+      <translation>視訊編碼</translation>
+    </message>
+    <message>
+      <source>HEVC (H.265, fallback H.264)</source>
+      <translation>HEVC（H.265，不支援時回退 H.264）</translation>
+    </message>
+    <message>
+      <source>Automatic (H.264)</source>
+      <translation>自動（H.264 推薦）</translation>
+    </message>
+    <message>
+      <source>Car keyboard</source>
+      <translation>車機鍵盤</translation>
+    </message>
+    <message>
+      <source>Save local connection logs for troubleshooting. Logs are never uploaded automatically even when enabled.</source>
+      <translation>在本機儲存連線診斷記錄以便排查問題。即便開啟也不會自動上傳記錄。</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>
@@ -841,7 +1271,10 @@ Start music on your phone</source>
       <source>Could not start the background player</source>
       <translation>無法啟動背景播放器</translation>
     </message>
-    <message><source>Could not start playback</source><translation>無法開始播放</translation></message>
+    <message>
+      <source>Could not start playback</source>
+      <translation>無法開始播放</translation>
+    </message>
     <message>
       <source>Could not save map selection</source>
       <translation>無法儲存地圖選擇</translation>

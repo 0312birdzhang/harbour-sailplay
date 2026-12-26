@@ -6,48 +6,174 @@
       <source>Reset audio stream</source>
       <translation>Сбросить аудиопоток</translation>
     </message>
-    <message><source>Connection guide</source><translation>Мастер подключения</translation></message>
-    <message><source>Step %1 of %2</source><translation>Шаг %1 из %2</translation></message>
-    <message><source>Disclaimer</source><translation>Отказ от ответственности</translation></message>
-    <message><source>Apple CarPlay is a trademark of Apple Inc. Android Auto is a trademark of Google LLC.</source><translation>Apple CarPlay является товарным знаком Apple Inc. Android Auto является товарным знаком Google LLC.</translation></message>
-    <message><source>Sailplay is an independent project provided as is. Compatibility and stability vary by phone and car.</source><translation>Sailplay — независимый проект, предоставляемый «как есть». Совместимость и стабильность зависят от телефона и автомобиля.</translation></message>
-    <message><source>Set up and troubleshoot projection only while parked. While driving, keep your attention on the road and follow local traffic laws.</source><translation>Настраивайте проекцию и устраняйте неполадки только на стоянке. За рулём следите за дорогой и соблюдайте местные правила дорожного движения.</translation></message>
-    <message><source>Prepare your car</source><translation>Подготовьте автомобиль</translation></message>
-    <message><source>Enable wireless CarPlay or wireless Android Auto on the car display and open its menu for adding a phone. Choose the projection protocol below.</source><translation>Включите беспроводной режим CarPlay или Android Auto на экране автомобиля и откройте меню добавления телефона. Выберите протокол проекции ниже.</translation></message>
-    <message><source>Pair with your car</source><translation>Сопрягите телефон с автомобилем</translation></message>
-    <message><source>Turn on Bluetooth on both devices and pair the phone with the car. Confirm that the pairing codes match. If the car is already paired, keep Bluetooth on and continue.</source><translation>Включите Bluetooth на обоих устройствах и выполните сопряжение телефона с автомобилем. Убедитесь, что коды сопряжения совпадают. Если сопряжение уже выполнено, оставьте Bluetooth включённым и продолжайте.</translation></message>
-    <message><source>Open Bluetooth settings</source><translation>Настройки Bluetooth</translation></message>
-    <message><source>Turn on Wi-Fi</source><translation>Включите Wi-Fi</translation></message>
-    <message><source>Enable Wi-Fi on the phone and keep Bluetooth on. Sailplay receives the network details over Bluetooth and joins the car’s Wi-Fi automatically.</source><translation>Включите Wi-Fi на телефоне и оставьте Bluetooth включённым. Sailplay получит параметры сети по Bluetooth и автоматически подключится к Wi-Fi автомобиля.</translation></message>
-    <message><source>Open Wi-Fi settings</source><translation>Настройки Wi-Fi</translation></message>
-    <message><source>Could not open system settings. Open the settings page manually to continue.</source><translation>Не удалось открыть системные настройки. Откройте нужную страницу настроек вручную, чтобы продолжить.</translation></message>
-    <message><source>Connect to the car</source><translation>Подключитесь к автомобилю</translation></message>
-    <message><source>Tap Connect to start the connection and enable Finish. Select this phone on the car display if prompted.</source><translation>Нажмите «Подключиться», чтобы запустить подключение. После этого станет доступна кнопка «Готово». При необходимости выберите этот телефон на экране автомобиля.</translation></message>
-    <message><source>Connect</source><translation>Подключиться</translation></message>
-    <message><source>Skip for now</source><translation>Пропустить</translation></message>
-    <message><source>Agree and continue</source><translation>Принять и продолжить</translation></message>
-    <message><source>Continue</source><translation>Продолжить</translation></message>
-    <message><source>Finish</source><translation>Готово</translation></message>
-    <message><source>Dashboard weather</source><translation>Погода на главном экране</translation></message>
-    <message><source>Could not save weather selection</source><translation>Не удалось сохранить выбор погоды</translation></message>
-    <message><source>Choose a saved Weather location. Add locations in the Weather app; Sailplay uses their cached conditions.</source><translation>Выберите сохранённое место в приложении «Погода». Добавляйте места в этом приложении; Sailplay использует сохранённые погодные данные.</translation></message>
-    <message><source>Not set</source><translation>Не задано</translation></message>
-    <message><source>No saved weather locations</source><translation>Нет сохранённых мест для погоды</translation></message>
-    <message><source>Weather location unavailable</source><translation>Место для погоды недоступно</translation></message>
-    <message><source>Set dashboard weather in Sailplay</source><translation>Настройте погоду главного экрана в Sailplay</translation></message>
-    <message><source>Queue</source><translation>Очередь</translation></message>
-    <message><source>Play queue (%1)</source><translation>Очередь (%1)</translation></message>
-    <message><source>Back</source><translation>Назад</translation></message>
-    <message><source>Loading…</source><translation>Загрузка…</translation></message>
-    <message><source>Queue unavailable</source><translation>Очередь недоступна</translation></message>
-    <message><source>Queue is empty</source><translation>Очередь пуста</translation></message>
-    <message><source>No songs found in System Media</source><translation>В системном проигрывателе нет композиций</translation></message>
-    <message><source>Now Playing</source><translation>Сейчас играет</translation></message>
-    <message><source>System Media</source><translation>Системный проигрыватель</translation></message>
-    <message><source>Theme mode</source><translation>Режим темы</translation></message>
-    <message><source>Headlight linked</source><translation>Связь с фарами</translation></message>
-    <message><source>Custom</source><translation>Настраиваемый</translation></message>
-    <message><source>Uses the car's day/night signal. Phone ambience is used until the car reports its state.</source><translation>Использует сигнал дня и ночи автомобиля. До получения состояния автомобиля используется атмосфера телефона.</translation></message>
+    <message>
+      <source>Connection guide</source>
+      <translation>Мастер подключения</translation>
+    </message>
+    <message>
+      <source>Step %1 of %2</source>
+      <translation>Шаг %1 из %2</translation>
+    </message>
+    <message>
+      <source>Disclaimer</source>
+      <translation>Отказ от ответственности</translation>
+    </message>
+    <message>
+      <source>Apple CarPlay is a trademark of Apple Inc. Android Auto is a trademark of Google LLC.</source>
+      <translation>Apple CarPlay является товарным знаком Apple Inc. Android Auto является товарным знаком Google LLC.</translation>
+    </message>
+    <message>
+      <source>Sailplay is an independent project provided as is. Compatibility and stability vary by phone and car.</source>
+      <translation>Sailplay — независимый проект, предоставляемый «как есть». Совместимость и стабильность зависят от телефона и автомобиля.</translation>
+    </message>
+    <message>
+      <source>Set up and troubleshoot projection only while parked. While driving, keep your attention on the road and follow local traffic laws.</source>
+      <translation>Настраивайте проекцию и устраняйте неполадки только на стоянке. За рулём следите за дорогой и соблюдайте местные правила дорожного движения.</translation>
+    </message>
+    <message>
+      <source>Prepare your car</source>
+      <translation>Подготовьте автомобиль</translation>
+    </message>
+    <message>
+      <source>Enable wireless CarPlay or wireless Android Auto on the car display and open its menu for adding a phone. Choose the projection protocol below.</source>
+      <translation>Включите беспроводной режим CarPlay или Android Auto на экране автомобиля и откройте меню добавления телефона. Выберите протокол проекции ниже.</translation>
+    </message>
+    <message>
+      <source>Pair with your car</source>
+      <translation>Сопрягите телефон с автомобилем</translation>
+    </message>
+    <message>
+      <source>Turn on Bluetooth on both devices and pair the phone with the car. Confirm that the pairing codes match. If the car is already paired, keep Bluetooth on and continue.</source>
+      <translation>Включите Bluetooth на обоих устройствах и выполните сопряжение телефона с автомобилем. Убедитесь, что коды сопряжения совпадают. Если сопряжение уже выполнено, оставьте Bluetooth включённым и продолжайте.</translation>
+    </message>
+    <message>
+      <source>Open Bluetooth settings</source>
+      <translation>Настройки Bluetooth</translation>
+    </message>
+    <message>
+      <source>Turn on Wi-Fi</source>
+      <translation>Включите Wi-Fi</translation>
+    </message>
+    <message>
+      <source>Enable Wi-Fi on the phone and keep Bluetooth on. Sailplay receives the network details over Bluetooth and joins the car’s Wi-Fi automatically.</source>
+      <translation>Включите Wi-Fi на телефоне и оставьте Bluetooth включённым. Sailplay получит параметры сети по Bluetooth и автоматически подключится к Wi-Fi автомобиля.</translation>
+    </message>
+    <message>
+      <source>Open Wi-Fi settings</source>
+      <translation>Настройки Wi-Fi</translation>
+    </message>
+    <message>
+      <source>Could not open system settings. Open the settings page manually to continue.</source>
+      <translation>Не удалось открыть системные настройки. Откройте нужную страницу настроек вручную, чтобы продолжить.</translation>
+    </message>
+    <message>
+      <source>Connect to the car</source>
+      <translation>Подключитесь к автомобилю</translation>
+    </message>
+    <message>
+      <source>Tap Connect to start the connection and enable Finish. Select this phone on the car display if prompted.</source>
+      <translation>Нажмите «Подключиться», чтобы запустить подключение. После этого станет доступна кнопка «Готово». При необходимости выберите этот телефон на экране автомобиля.</translation>
+    </message>
+    <message>
+      <source>Connect</source>
+      <translation>Подключиться</translation>
+    </message>
+    <message>
+      <source>Skip for now</source>
+      <translation>Пропустить</translation>
+    </message>
+    <message>
+      <source>Agree and continue</source>
+      <translation>Принять и продолжить</translation>
+    </message>
+    <message>
+      <source>Continue</source>
+      <translation>Продолжить</translation>
+    </message>
+    <message>
+      <source>Finish</source>
+      <translation>Готово</translation>
+    </message>
+    <message>
+      <source>Dashboard weather</source>
+      <translation>Погода на главном экране</translation>
+    </message>
+    <message>
+      <source>Could not save weather selection</source>
+      <translation>Не удалось сохранить выбор погоды</translation>
+    </message>
+    <message>
+      <source>Choose a saved Weather location. Add locations in the Weather app; Sailplay uses their cached conditions.</source>
+      <translation>Выберите сохранённое место в приложении «Погода». Добавляйте места в этом приложении; Sailplay использует сохранённые погодные данные.</translation>
+    </message>
+    <message>
+      <source>Not set</source>
+      <translation>Не задано</translation>
+    </message>
+    <message>
+      <source>No saved weather locations</source>
+      <translation>Нет сохранённых мест для погоды</translation>
+    </message>
+    <message>
+      <source>Weather location unavailable</source>
+      <translation>Место для погоды недоступно</translation>
+    </message>
+    <message>
+      <source>Set dashboard weather in Sailplay</source>
+      <translation>Настройте погоду главного экрана в Sailplay</translation>
+    </message>
+    <message>
+      <source>Queue</source>
+      <translation>Очередь</translation>
+    </message>
+    <message>
+      <source>Play queue (%1)</source>
+      <translation>Очередь (%1)</translation>
+    </message>
+    <message>
+      <source>Back</source>
+      <translation>Назад</translation>
+    </message>
+    <message>
+      <source>Loading…</source>
+      <translation>Загрузка…</translation>
+    </message>
+    <message>
+      <source>Queue unavailable</source>
+      <translation>Очередь недоступна</translation>
+    </message>
+    <message>
+      <source>Queue is empty</source>
+      <translation>Очередь пуста</translation>
+    </message>
+    <message>
+      <source>No songs found in System Media</source>
+      <translation>В системном проигрывателе нет композиций</translation>
+    </message>
+    <message>
+      <source>Now Playing</source>
+      <translation>Сейчас играет</translation>
+    </message>
+    <message>
+      <source>System Media</source>
+      <translation>Системный проигрыватель</translation>
+    </message>
+    <message>
+      <source>Theme mode</source>
+      <translation>Режим темы</translation>
+    </message>
+    <message>
+      <source>Headlight linked</source>
+      <translation>Связь с фарами</translation>
+    </message>
+    <message>
+      <source>Custom</source>
+      <translation>Настраиваемый</translation>
+    </message>
+    <message>
+      <source>Uses the car's day/night signal. Phone ambience is used until the car reports its state.</source>
+      <translation>Использует сигнал дня и ночи автомобиля. До получения состояния автомобиля используется атмосфера телефона.</translation>
+    </message>
     <message>
       <source>Connecting navigation</source>
       <translation>Подключение навигации</translation>
@@ -270,13 +396,34 @@ Start music on your phone</source>
       <source>Set a location in Weather</source>
       <translation>Выберите место в приложении «Погода»</translation>
     </message>
-    <message><source>Car display theme</source><translation>Тема экрана автомобиля</translation></message>
-    <message><source>Follow phone ambience</source><translation>Следовать атмосфере телефона</translation></message>
-    <message><source>Uses the light or dark car theme of the current ambience, so projected apps stay readable. Turn off to switch by time of day.</source><translation>Использует светлую или тёмную тему автомобиля по текущей атмосфере, чтобы проецируемые приложения оставались читаемыми. Отключите для смены по времени суток.</translation></message>
-    <message><source>Day theme starts</source><translation>Начало дневной темы</translation></message>
-    <message><source>Night theme starts</source><translation>Начало ночной темы</translation></message>
-    <message><source>Switches automatically using phone local time. Changes apply immediately to the car display.</source><translation>Автоматическое переключение по местному времени телефона. Изменения применяются сразу.</translation></message>
-    <message><source>Choose different day and night times</source><translation>Выберите разное время начала дня и ночи</translation></message>
+    <message>
+      <source>Car display theme</source>
+      <translation>Тема экрана автомобиля</translation>
+    </message>
+    <message>
+      <source>Follow phone ambience</source>
+      <translation>Следовать атмосфере телефона</translation>
+    </message>
+    <message>
+      <source>Uses the light or dark car theme of the current ambience, so projected apps stay readable. Turn off to switch by time of day.</source>
+      <translation>Использует светлую или тёмную тему автомобиля по текущей атмосфере, чтобы проецируемые приложения оставались читаемыми. Отключите для смены по времени суток.</translation>
+    </message>
+    <message>
+      <source>Day theme starts</source>
+      <translation>Начало дневной темы</translation>
+    </message>
+    <message>
+      <source>Night theme starts</source>
+      <translation>Начало ночной темы</translation>
+    </message>
+    <message>
+      <source>Switches automatically using phone local time. Changes apply immediately to the car display.</source>
+      <translation>Автоматическое переключение по местному времени телефона. Изменения применяются сразу.</translation>
+    </message>
+    <message>
+      <source>Choose different day and night times</source>
+      <translation>Выберите разное время начала дня и ночи</translation>
+    </message>
     <message>
       <source>Not Playing</source>
       <translation>Не воспроизводится</translation>
@@ -729,27 +876,90 @@ Start music on your phone</source>
       <source>Reconnect to apply. iOS 27 uses the experimental build identity 24A1.</source>
       <translation>Переподключитесь для применения. iOS 27 использует экспериментальный идентификатор сборки 24A1.</translation>
     </message>
-    <message><source>Loading lyrics…</source><translation>Загрузка текста…</translation></message>
-    <message><source>No lyrics available</source><translation>Текст недоступен</translation></message>
-    <message><source>Player</source><translation>Проигрыватель</translation></message>
-    <message><source>Repeat track</source><translation>Повтор трека</translation></message>
-    <message><source>Repeat list</source><translation>Повтор списка</translation></message>
-    <message><source>Shuffle</source><translation>В случайном порядке</translation></message>
-    <message><source>Sequential</source><translation>По порядку</translation></message>
-    <message><source>Unknown caller</source><translation>Неизвестный номер</translation></message>
-    <message><source>Incoming call</source><translation>Входящий вызов</translation></message>
-    <message><source>Dialing…</source><translation>Набор номера…</translation></message>
-    <message><source>On hold</source><translation>На удержании</translation></message>
-    <message><source>In call</source><translation>Разговор</translation></message>
-    <message><source>Decline</source><translation>Отклонить</translation></message>
-    <message><source>End</source><translation>Завершить</translation></message>
-    <message><source>Logs are saved in %1</source><translation>Журналы сохраняются в %1</translation></message>
-    <message><source>Disabling diagnostic logs</source><translation>Отключение журналов диагностики</translation></message>
-    <message><source>Settings</source><translation>Настройки</translation></message>
-    <message><source>Missed</source><translation>Пропущенный</translation></message>
-    <message><source>Incoming</source><translation>Входящий</translation></message>
-    <message><source>Outgoing</source><translation>Исходящий</translation></message>
-    <message><source>Duration %1</source><translation>Длительность %1</translation></message>
+    <message>
+      <source>Loading lyrics…</source>
+      <translation>Загрузка текста…</translation>
+    </message>
+    <message>
+      <source>No lyrics available</source>
+      <translation>Текст недоступен</translation>
+    </message>
+    <message>
+      <source>Player</source>
+      <translation>Проигрыватель</translation>
+    </message>
+    <message>
+      <source>Repeat track</source>
+      <translation>Повтор трека</translation>
+    </message>
+    <message>
+      <source>Repeat list</source>
+      <translation>Повтор списка</translation>
+    </message>
+    <message>
+      <source>Shuffle</source>
+      <translation>В случайном порядке</translation>
+    </message>
+    <message>
+      <source>Sequential</source>
+      <translation>По порядку</translation>
+    </message>
+    <message>
+      <source>Unknown caller</source>
+      <translation>Неизвестный номер</translation>
+    </message>
+    <message>
+      <source>Incoming call</source>
+      <translation>Входящий вызов</translation>
+    </message>
+    <message>
+      <source>Dialing…</source>
+      <translation>Набор номера…</translation>
+    </message>
+    <message>
+      <source>On hold</source>
+      <translation>На удержании</translation>
+    </message>
+    <message>
+      <source>In call</source>
+      <translation>Разговор</translation>
+    </message>
+    <message>
+      <source>Decline</source>
+      <translation>Отклонить</translation>
+    </message>
+    <message>
+      <source>End</source>
+      <translation>Завершить</translation>
+    </message>
+    <message>
+      <source>Logs are saved in %1</source>
+      <translation>Журналы сохраняются в %1</translation>
+    </message>
+    <message>
+      <source>Disabling diagnostic logs</source>
+      <translation>Отключение журналов диагностики</translation>
+    </message>
+    <message>
+      <source>Settings</source>
+      <translation>Настройки</translation>
+    </message>
+    <message>
+      <source>Missed</source>
+      <translation>Пропущенный</translation>
+    </message>
+    <message>
+      <source>Incoming</source>
+      <translation>Входящий</translation>
+    </message>
+    <message>
+      <source>Outgoing</source>
+      <translation>Исходящий</translation>
+    </message>
+    <message>
+      <source>Duration %1</source>
+      <translation>Длительность %1</translation>
+    </message>
     <message>
       <source>Check for updates</source>
       <translation>Проверить обновления</translation>
@@ -810,6 +1020,226 @@ Start music on your phone</source>
       <source>View release page</source>
       <translation>Открыть страницу релиза</translation>
     </message>
+    <message>
+      <source>Choose head unit profile</source>
+      <translation>Выбрать профиль головного устройства</translation>
+    </message>
+    <message>
+      <source>My head unit</source>
+      <translation>Моё головное устройство</translation>
+    </message>
+    <message>
+      <source>Head unit profile</source>
+      <translation>Профиль головного устройства</translation>
+    </message>
+    <message>
+      <source>Generic</source>
+      <translation>Общий</translation>
+    </message>
+    <message>
+      <source>Current connection</source>
+      <translation>Текущее подключение</translation>
+    </message>
+    <message>
+      <source>Head unit</source>
+      <translation>Головное устройство</translation>
+    </message>
+    <message>
+      <source>Not connected</source>
+      <translation>Не подключено</translation>
+    </message>
+    <message>
+      <source>Status</source>
+      <translation>Статус</translation>
+    </message>
+    <message>
+      <source>Saved head units</source>
+      <translation>Сохранённые устройства</translation>
+    </message>
+    <message>
+      <source>No saved head units yet. Connected cars will appear here automatically.</source>
+      <translation>Сохранённых устройств пока нет. Подключённые автомобили появятся здесь автоматически.</translation>
+    </message>
+    <message>
+      <source>Forget head unit</source>
+      <translation>Забыть устройство</translation>
+    </message>
+    <message>
+      <source>Display &amp; sound</source>
+      <translation>Экран и звук</translation>
+    </message>
+    <message>
+      <source>Sound</source>
+      <translation>Звук</translation>
+    </message>
+    <message>
+      <source>Theme &amp; appearance</source>
+      <translation>Тема и оформление</translation>
+    </message>
+    <message>
+      <source>Service &amp; background</source>
+      <translation>Служба и фон</translation>
+    </message>
+    <message>
+      <source>Connectivity shortcuts</source>
+      <translation>Быстрый доступ к сети</translation>
+    </message>
+    <message>
+      <source>Bluetooth settings</source>
+      <translation>Настройки Bluetooth</translation>
+    </message>
+    <message>
+      <source>Wi-Fi settings</source>
+      <translation>Настройки Wi-Fi</translation>
+    </message>
+    <message>
+      <source>Open</source>
+      <translation>Открыть</translation>
+    </message>
+    <message>
+      <source>Advanced settings</source>
+      <translation>Дополнительные настройки</translation>
+    </message>
+    <message>
+      <source>Diagnostics &amp; maintenance</source>
+      <translation>Диагностика и обслуживание</translation>
+    </message>
+    <message>
+      <source>Export diagnostic log</source>
+      <translation>Экспорт журнала диагностики</translation>
+    </message>
+    <message>
+      <source>Save recent service logs and session state to Documents</source>
+      <translation>Сохранить последние журналы службы и состояние сессии в Документы</translation>
+    </message>
+    <message>
+      <source>Export</source>
+      <translation>Экспорт</translation>
+    </message>
+    <message>
+      <source>Saved: %1</source>
+      <translation>Сохранено: %1</translation>
+    </message>
+    <message>
+      <source>Failed to export diagnostic log</source>
+      <translation>Не удалось экспортировать журнал диагностики</translation>
+    </message>
+    <message>
+      <source>Clear pairing cache</source>
+      <translation>Очистить кэш сопряжения</translation>
+    </message>
+    <message>
+      <source>Remove cached AirPlay identity and saved head-unit list</source>
+      <translation>Удалить кэшированный идентификатор AirPlay и список устройств</translation>
+    </message>
+    <message>
+      <source>Clearing pairing cache</source>
+      <translation>Очистка кэша сопряжения</translation>
+    </message>
+    <message>
+      <source>Pairing cache cleared</source>
+      <translation>Кэш сопряжения очищен</translation>
+    </message>
+    <message>
+      <source>Some cache files could not be removed</source>
+      <translation>Некоторые файлы кэша не удалось удалить</translation>
+    </message>
+    <message>
+      <source>Application</source>
+      <translation>Приложение</translation>
+    </message>
+    <message>
+      <source>Software updates</source>
+      <translation>Обновления ПО</translation>
+    </message>
+    <message>
+      <source>Check</source>
+      <translation>Проверить</translation>
+    </message>
+    <message>
+      <source>Connection stages</source>
+      <translation>Этапы подключения</translation>
+    </message>
+    <message>
+      <source>Live session</source>
+      <translation>Активная сессия</translation>
+    </message>
+    <message>
+      <source>Car display: %1</source>
+      <translation>Экран авто: %1</translation>
+    </message>
+    <message>
+      <source>Output: %1 · %2 fps</source>
+      <translation>Вывод: %1 · %2 кадр/с</translation>
+    </message>
+    <message>
+      <source>Head unit profile, protocol and connection guide</source>
+      <translation>Профиль, протокол и руководство по подключению</translation>
+    </message>
+    <message>
+      <source>Resolution, frame rate, keyboard and audio</source>
+      <translation>Разрешение, частота кадров, клавиатура и звук</translation>
+    </message>
+    <message>
+      <source>Car theme, weather, lyrics and home apps</source>
+      <translation>Тема, погода, тексты песен и приложения</translation>
+    </message>
+    <message>
+      <source>Background service, Bluetooth and Wi-Fi</source>
+      <translation>Фоновая служба, Bluetooth и Wi-Fi</translation>
+    </message>
+    <message>
+      <source>Updates and application info</source>
+      <translation>Обновления, диагностика и сведения</translation>
+    </message>
+    <message>
+      <source>Video encoder</source>
+      <translation>Видеокодер</translation>
+    </message>
+    <message>
+      <source>Hardware H.264</source>
+      <translation>Аппаратный H.264</translation>
+    </message>
+    <message>
+      <source>Software H.264 (x264)</source>
+      <translation>Программный H.264 (x264)</translation>
+    </message>
+    <message>
+      <source>Audio format</source>
+      <translation>Формат аудио</translation>
+    </message>
+    <message>
+      <source>PCM (uncompressed)</source>
+      <translation>PCM (без сжатия)</translation>
+    </message>
+    <message>
+      <source>AAC-LC</source>
+      <translation>AAC-LC</translation>
+    </message>
+    <message>
+      <source>Reconnect to apply audio format or encoder changes. The music app stays on the phone; both screens control the same playback.</source>
+      <translation>Переподключитесь для применения формата аудио или кодера. Музыкальное приложение остаётся на телефоне.</translation>
+    </message>
+    <message>
+      <source>Video codec</source>
+      <translation>Видеокодек</translation>
+    </message>
+    <message>
+      <source>HEVC (H.265, fallback H.264)</source>
+      <translation>HEVC (H.265, откат на H.264)</translation>
+    </message>
+    <message>
+      <source>Automatic (H.264)</source>
+      <translation>Авто (H.264)</translation>
+    </message>
+    <message>
+      <source>Car keyboard</source>
+      <translation>Клавиатура авто</translation>
+    </message>
+    <message>
+      <source>Save local connection logs for troubleshooting. Logs are never uploaded automatically even when enabled.</source>
+      <translation>Сохраняет локальные журналы подключения для диагностики. Журналы никогда не отправляются автоматически, даже если включены.</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>
@@ -841,7 +1271,10 @@ Start music on your phone</source>
       <source>Could not start the background player</source>
       <translation>Не удалось запустить фоновый плеер</translation>
     </message>
-    <message><source>Could not start playback</source><translation>Не удалось начать воспроизведение</translation></message>
+    <message>
+      <source>Could not start playback</source>
+      <translation>Не удалось начать воспроизведение</translation>
+    </message>
     <message>
       <source>Could not save map selection</source>
       <translation>Не удалось сохранить выбор карты</translation>
