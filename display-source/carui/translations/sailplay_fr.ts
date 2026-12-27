@@ -1276,6 +1276,142 @@ Lancez la musique sur votre téléphone</translation>
       <source>Music on left, map on right</source>
       <translation>Musique à gauche, carte à droite</translation>
     </message>
+    <message>
+      <source>Any head unit / Unknown vehicle</source>
+      <translation>Tout autoradio / Véhicule inconnu</translation>
+    </message>
+    <message>
+      <source>For vehicles without a dedicated profile. Prefers mDNS endpoint discovery.</source>
+      <translation>Pour les véhicules sans profil dédié. Privilégie la découverte mDNS.</translation>
+    </message>
+    <message>
+      <source>Look for 'Connect new device' under your head unit's Mobile Devices or Smartphone Link menu.</source>
+      <translation>Recherchez « Connecter un nouvel appareil » dans le menu Appareils mobiles ou Lien smartphone.</translation>
+    </message>
+    <message>
+      <source>Toyota</source>
+      <translation>Toyota</translation>
+    </message>
+    <message>
+      <source>Corolla / Levin / Camry / RAV4, etc.</source>
+      <translation>Corolla / Levin / Camry / RAV4, etc.</translation>
+    </message>
+    <message>
+      <source>Standard wireless CarPlay / Android Auto flow using the display resolution reported by the head unit.</source>
+      <translation>Flux CarPlay / Android Auto sans fil standard utilisant la résolution déclarée par l'autoradio.</translation>
+    </message>
+    <message>
+      <source>Pair the phone under Settings → Bluetooth &amp; Devices → Add New Device, and enable Apple CarPlay or Android Auto.</source>
+      <translation>Associez le téléphone dans Paramètres → Bluetooth et appareils → Ajouter un appareil, puis activez CarPlay ou Android Auto.</translation>
+    </message>
+    <message>
+      <source>Head-unit initiated wireless CarPlay with MGU Bluetooth-to-Wi-Fi handoff.</source>
+      <translation>CarPlay sans fil initié par l'autoradio avec bascule Bluetooth vers Wi-Fi MGU.</translation>
+    </message>
+    <message>
+      <source>In iDrive, open Mobile Devices → Connect New Device, select this phone and follow the prompts.</source>
+      <translation>Dans iDrive, ouvrez Appareils mobiles → Connecter un nouvel appareil, sélectionnez ce téléphone et suivez les instructions.</translation>
+    </message>
+    <message>
+      <source>Negotiates audio per NBT Evo advertisement and activates once audio and main screen are ready.</source>
+      <translation>Négocie l'audio selon l'annonce NBT Evo et active la session dès que l'audio et l'écran principal sont prêts.</translation>
+    </message>
+    <message>
+      <source>For NBT Evo: confirm Apple CarPlay authorization on the head unit first. Use dedicated profiles for MGU or IDC23.</source>
+      <translation>Pour NBT Evo : confirmez d'abord l'autorisation Apple CarPlay sur l'autoradio. Utilisez les profils dédiés pour MGU ou IDC23.</translation>
+    </message>
+    <message>
+      <source>Supports IPv6 endpoints and activates once main screen and HID are ready.</source>
+      <translation>Prend en charge les points de terminaison IPv6 et s'active dès que l'écran principal et HID sont prêts.</translation>
+    </message>
+    <message>
+      <source>Confirm Apple CarPlay authorization on the head unit and wait for it to initiate the connection.</source>
+      <translation>Confirmez l'autorisation Apple CarPlay sur l'autoradio et attendez qu'il lance la connexion.</translation>
+    </message>
+    <message>
+      <source>Mercedes-Benz MBUX</source>
+      <translation>Mercedes-Benz MBUX</translation>
+    </message>
+    <message>
+      <source>Adapted for MBUX wireless CarPlay / Android Auto handshake and screen resource lifecycle.</source>
+      <translation>Adapté à la négociation CarPlay / Android Auto sans fil et au cycle d'écran MBUX.</translation>
+    </message>
+    <message>
+      <source>In MBUX Phone → Connect New Device, pair Bluetooth and enable CarPlay when prompted.</source>
+      <translation>Dans MBUX Téléphone → Connecter un nouvel appareil, associez le Bluetooth et activez CarPlay.</translation>
+    </message>
+    <message>
+      <source>VW / Audi MIB3</source>
+      <translation>VW / Audi MIB3</translation>
+    </message>
+    <message>
+      <source>For Volkswagen, Audi and Skoda head units with wireless CarPlay / Android Auto.</source>
+      <translation>Pour les autoradios Volkswagen, Audi et Škoda avec CarPlay / Android Auto sans fil.</translation>
+    </message>
+    <message>
+      <source>Add this phone under App-Connect or Smartphone Interface and allow wireless projection.</source>
+      <translation>Ajoutez ce téléphone dans App-Connect ou Interface smartphone et autorisez la projection sans fil.</translation>
+    </message>
+    <message>
+      <source>For MHI2Q units with luka-dev or kamgurgul patches. Prefers mDNS, falls back to ports 5000 / 7000.</source>
+      <translation>Pour les unités MHI2Q avec correctifs luka-dev ou kamgurgul. Privilégie mDNS, repli sur les ports 5000 / 7000.</translation>
+    </message>
+    <message>
+      <source>Pair Bluetooth in Audi MMI Smartphone Interface and confirm wireless CarPlay.</source>
+      <translation>Associez le Bluetooth dans Audi MMI Smartphone Interface et confirmez CarPlay sans fil.</translation>
+    </message>
+    <message>
+      <source>Hyundai / Kia ccNC</source>
+      <translation>Hyundai / Kia ccNC</translation>
+    </message>
+    <message>
+      <source>Adapted for Hyundai / Kia ccNC wireless CarPlay and Android Auto connection flow.</source>
+      <translation>Adapté au flux CarPlay et Android Auto sans fil de Hyundai / Kia ccNC.</translation>
+    </message>
+    <message>
+      <source>Open Settings → Device Connections → Phone Projection on the head unit to add and pair this phone.</source>
+      <translation>Ouvrez Paramètres → Connexions d'appareils → Projection téléphonique sur l'autoradio pour associer ce téléphone.</translation>
+    </message>
+    <message>
+      <source>GM CUE / VCS</source>
+      <translation>GM CUE / VCS</translation>
+    </message>
+    <message>
+      <source>For General Motors wireless CarPlay / Android Auto head units.</source>
+      <translation>Pour les autoradios General Motors avec CarPlay / Android Auto sans fil.</translation>
+    </message>
+    <message>
+      <source>Pair under Phone → Manage Phones → Add Phone and allow projection.</source>
+      <translation>Associez dans Téléphone → Gérer les téléphones → Ajouter un téléphone et autorisez la projection.</translation>
+    </message>
+    <message>
+      <source>Honda / Nissan</source>
+      <translation>Honda / Nissan</translation>
+    </message>
+    <message>
+      <source>Standard wireless CarPlay / Android Auto flow.</source>
+      <translation>Flux CarPlay / Android Auto sans fil standard.</translation>
+    </message>
+    <message>
+      <source>Select Connect New Device in the Smartphone Connection menu and confirm Bluetooth pairing.</source>
+      <translation>Sélectionnez Connecter un nouvel appareil dans le menu Connexion smartphone et confirmez le Bluetooth.</translation>
+    </message>
+    <message>
+      <source>Aftermarket Box / Dongle</source>
+      <translation>Boîtier / Adaptateur</translation>
+    </message>
+    <message>
+      <source>Carlinkit / Wireless Adapter</source>
+      <translation>Carlinkit / Adaptateur sans fil</translation>
+    </message>
+    <message>
+      <source>For aftermarket wireless CarPlay / Android Auto adapters and compatible head units.</source>
+      <translation>Pour les adaptateurs CarPlay / Android Auto sans fil et autoradios compatibles.</translation>
+    </message>
+    <message>
+      <source>Pair with the adapter or head unit over Bluetooth and wait for Wi-Fi projection to start.</source>
+      <translation>Associez l'adaptateur ou l'autoradio en Bluetooth et attendez le démarrage de la projection Wi-Fi.</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

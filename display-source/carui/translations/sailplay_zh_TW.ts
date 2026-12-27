@@ -1276,6 +1276,142 @@ Start music on your phone</source>
       <source>Music on left, map on right</source>
       <translation>音樂在左，地圖在右</translation>
     </message>
+    <message>
+      <source>Any head unit / Unknown vehicle</source>
+      <translation>任意車機 / 未知車型</translation>
+    </message>
+    <message>
+      <source>For vehicles without a dedicated profile. Prefers mDNS endpoint discovery.</source>
+      <translation>適用於未單獨適配的車型，優先透過 mDNS 探索端點。</translation>
+    </message>
+    <message>
+      <source>Look for 'Connect new device' under your head unit's Mobile Devices or Smartphone Link menu.</source>
+      <translation>如果找不到「連線新裝置」，請在車機的「行動裝置」或「手機互聯」選單中尋找。</translation>
+    </message>
+    <message>
+      <source>Toyota</source>
+      <translation>豐田 Toyota</translation>
+    </message>
+    <message>
+      <source>Corolla / Levin / Camry / RAV4, etc.</source>
+      <translation>Corolla / Levin / Camry / RAV4 等</translation>
+    </message>
+    <message>
+      <source>Standard wireless CarPlay / Android Auto flow using the display resolution reported by the head unit.</source>
+      <translation>標準無線 CarPlay / Android Auto 流程，依車機宣告解析度輸出。</translation>
+    </message>
+    <message>
+      <source>Pair the phone under Settings → Bluetooth &amp; Devices → Add New Device, and enable Apple CarPlay or Android Auto.</source>
+      <translation>在車機「設定 → 藍牙與裝置 → 新增裝置」中配對手機，並啟用 Apple CarPlay 或 Android Auto。</translation>
+    </message>
+    <message>
+      <source>Head-unit initiated wireless CarPlay with MGU Bluetooth-to-Wi-Fi handoff.</source>
+      <translation>由車機發起無線 CarPlay，依 MGU 流程從藍牙交接到 Wi-Fi。</translation>
+    </message>
+    <message>
+      <source>In iDrive, open Mobile Devices → Connect New Device, select this phone and follow the prompts.</source>
+      <translation>在 iDrive 開啟「行動裝置 → 連線新裝置」，選擇手機名稱並依提示確認。</translation>
+    </message>
+    <message>
+      <source>Negotiates audio per NBT Evo advertisement and activates once audio and main screen are ready.</source>
+      <translation>依 NBT Evo 宣告協商音訊，音訊與主螢幕就緒後啟用工作階段。</translation>
+    </message>
+    <message>
+      <source>For NBT Evo: confirm Apple CarPlay authorization on the head unit first. Use dedicated profiles for MGU or IDC23.</source>
+      <translation>適用於 NBT Evo，先在車機確認 Apple CarPlay 授權；MGU 與 IDC23 請使用各自範本。</translation>
+    </message>
+    <message>
+      <source>Supports IPv6 endpoints and activates once main screen and HID are ready.</source>
+      <translation>支援 IPv6 端點，主螢幕與 HID 就緒後啟用工作階段。</translation>
+    </message>
+    <message>
+      <source>Confirm Apple CarPlay authorization on the head unit and wait for it to initiate the connection.</source>
+      <translation>先在車機確認 Apple CarPlay 授權，等待車機發起連線。</translation>
+    </message>
+    <message>
+      <source>Mercedes-Benz MBUX</source>
+      <translation>賓士 MBUX</translation>
+    </message>
+    <message>
+      <source>Adapted for MBUX wireless CarPlay / Android Auto handshake and screen resource lifecycle.</source>
+      <translation>適配 MBUX 無線 CarPlay / Android Auto 交握與螢幕資源生命週期。</translation>
+    </message>
+    <message>
+      <source>In MBUX Phone → Connect New Device, pair Bluetooth and enable CarPlay when prompted.</source>
+      <translation>在 MBUX「電話 → 連線新裝置」中配對藍牙，並在彈窗中啟用 CarPlay。</translation>
+    </message>
+    <message>
+      <source>VW / Audi MIB3</source>
+      <translation>福斯 / 奧迪 MIB3</translation>
+    </message>
+    <message>
+      <source>For Volkswagen, Audi and Skoda head units with wireless CarPlay / Android Auto.</source>
+      <translation>適用於福斯、奧迪、Skoda 支援無線 CarPlay / Android Auto 的車機。</translation>
+    </message>
+    <message>
+      <source>Add this phone under App-Connect or Smartphone Interface and allow wireless projection.</source>
+      <translation>在車機「App-Connect / 智慧型手機介面」中新增手機並允許無線連線。</translation>
+    </message>
+    <message>
+      <source>For MHI2Q units with luka-dev or kamgurgul patches. Prefers mDNS, falls back to ports 5000 / 7000.</source>
+      <translation>適用於安裝 luka-dev 或 kamgurgul 修補程式的 MHI2Q。優先使用 mDNS，未發現連接埠時嘗試 5000 / 7000。</translation>
+    </message>
+    <message>
+      <source>Pair Bluetooth in Audi MMI Smartphone Interface and confirm wireless CarPlay.</source>
+      <translation>在奧迪 MMI 手機介面中配對藍牙並確認啟用無線 CarPlay。</translation>
+    </message>
+    <message>
+      <source>Hyundai / Kia ccNC</source>
+      <translation>現代 / 起亞 ccNC</translation>
+    </message>
+    <message>
+      <source>Adapted for Hyundai / Kia ccNC wireless CarPlay and Android Auto connection flow.</source>
+      <translation>適配現代 / 起亞 ccNC 車機無線 CarPlay / Android Auto 連線流程。</translation>
+    </message>
+    <message>
+      <source>Open Settings → Device Connections → Phone Projection on the head unit to add and pair this phone.</source>
+      <translation>在車機「設定 → 裝置連線 → 手機投影」中新增裝置並確認配對。</translation>
+    </message>
+    <message>
+      <source>GM CUE / VCS</source>
+      <translation>通用 CUE / VCS</translation>
+    </message>
+    <message>
+      <source>For General Motors wireless CarPlay / Android Auto head units.</source>
+      <translation>適用於通用系無線 CarPlay / Android Auto 車機。</translation>
+    </message>
+    <message>
+      <source>Pair under Phone → Manage Phones → Add Phone and allow projection.</source>
+      <translation>在車機「電話 → 管理電話 → 新增電話」配對，並允許投影連線。</translation>
+    </message>
+    <message>
+      <source>Honda / Nissan</source>
+      <translation>本田 / 日產</translation>
+    </message>
+    <message>
+      <source>Standard wireless CarPlay / Android Auto flow.</source>
+      <translation>標準無線 CarPlay / Android Auto 流程。</translation>
+    </message>
+    <message>
+      <source>Select Connect New Device in the Smartphone Connection menu and confirm Bluetooth pairing.</source>
+      <translation>在車機「智慧型手機連線」選單中選擇連線新裝置並確認藍牙配對。</translation>
+    </message>
+    <message>
+      <source>Aftermarket Box / Dongle</source>
+      <translation>改裝盒 / 自主品牌車機</translation>
+    </message>
+    <message>
+      <source>Carlinkit / Wireless Adapter</source>
+      <translation>Carlinkit / 無線互聯盒子</translation>
+    </message>
+    <message>
+      <source>For aftermarket wireless CarPlay / Android Auto adapters and compatible head units.</source>
+      <translation>適用於後裝無線互聯盒子及支援無線 CarPlay / Android Auto 的車機。</translation>
+    </message>
+    <message>
+      <source>Pair with the adapter or head unit over Bluetooth and wait for Wi-Fi projection to start.</source>
+      <translation>先連線盒子或車機藍牙，等待車機自動啟動 Wi-Fi 投影。</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

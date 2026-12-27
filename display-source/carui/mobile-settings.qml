@@ -90,7 +90,7 @@ ApplicationWindow {
                                 spacing: Theme.paddingSmall
                                 Label {
                                     width: parent.width - (isSelected ? Theme.iconSizeSmall + Theme.paddingSmall : 0)
-                                    text: modelData.label || ""
+                                    text: modelData.label ? qsTranslate("Sailplay", modelData.label) : ""
                                     color: isSelected ? Theme.highlightColor : Theme.primaryColor
                                     font.bold: isSelected
                                     truncationMode: TruncationMode.Fade
@@ -104,7 +104,7 @@ ApplicationWindow {
                             }
                             Label {
                                 width: parent.width
-                                text: modelData.model || ""
+                                text: modelData.model ? qsTranslate("Sailplay", modelData.model) : ""
                                 color: isSelected ? Theme.secondaryHighlightColor : Theme.secondaryColor
                                 font.pixelSize: Theme.fontSizeExtraSmall
                                 truncationMode: TruncationMode.Fade
@@ -112,7 +112,7 @@ ApplicationWindow {
                             Label {
                                 visible: !!(modelData.notes && modelData.notes.length > 0)
                                 width: parent.width
-                                text: modelData.notes || ""
+                                text: modelData.notes ? qsTranslate("Sailplay", modelData.notes) : ""
                                 color: Theme.secondaryColor
                                 font.pixelSize: Theme.fontSizeExtraSmall
                                 wrapMode: Text.WordWrap
@@ -146,10 +146,10 @@ ApplicationWindow {
                     ValueButton {
                         label: qsTranslate("Sailplay", "Head unit profile")
                         value: (carController.selectedHeadUnitProfile && carController.selectedHeadUnitProfile.label)
-                               ? carController.selectedHeadUnitProfile.label
+                               ? qsTranslate("Sailplay", carController.selectedHeadUnitProfile.label)
                                : qsTranslate("Sailplay", "Generic")
                         description: (carController.selectedHeadUnitProfile && carController.selectedHeadUnitProfile.model)
-                                     ? carController.selectedHeadUnitProfile.model
+                                     ? qsTranslate("Sailplay", carController.selectedHeadUnitProfile.model)
                                      : ""
                         onClicked: pageStack.push(headUnitProfilePickerPage)
                     }
@@ -160,7 +160,9 @@ ApplicationWindow {
                         wrapMode: Text.WordWrap
                         font.pixelSize: Theme.fontSizeSmall
                         color: Theme.secondaryColor
-                        text: carController.selectedHeadUnitProfile.pairingHint || ""
+                        text: carController.selectedHeadUnitProfile.pairingHint
+                              ? qsTranslate("Sailplay", carController.selectedHeadUnitProfile.pairingHint)
+                              : ""
                     }
 
                     SectionHeader { text: qsTranslate("Sailplay", "Current connection") }
@@ -948,7 +950,7 @@ ApplicationWindow {
                         label: qsTranslate("Sailplay", "My head unit")
                         description: qsTranslate("Sailplay", "Head unit profile, protocol and connection guide")
                         value: (carController.selectedHeadUnitProfile && carController.selectedHeadUnitProfile.label)
-                               ? carController.selectedHeadUnitProfile.label
+                               ? qsTranslate("Sailplay", carController.selectedHeadUnitProfile.label)
                                : (carController.activeProjectionProtocol || "")
                         onClicked: pageStack.push(myCarPage)
                     }

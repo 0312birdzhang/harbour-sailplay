@@ -1,110 +1,110 @@
 [
   {
     "id": "generic",
-    "brand": "通用",
+    "brand": "Generic",
     "icon": "brands/generic.png",
-    "label": "通用配置",
-    "model": "任意车机 / 未知车型",
-    "notes": "适用于未单独适配的车型。优先通过 mDNS 发现端点。",
-    "pairingHint": "如果找不到「连接新设备」，请在车机的「移动设备」或「手机互联」菜单里查找。"
+    "label": "Generic",
+    "model": "Any head unit / Unknown vehicle",
+    "notes": "For vehicles without a dedicated profile. Prefers mDNS endpoint discovery.",
+    "pairingHint": "Look for 'Connect new device' under your head unit's Mobile Devices or Smartphone Link menu."
   },
   {
     "id": "toyota",
-    "brand": "丰田 Toyota",
+    "brand": "Toyota",
     "icon": "brands/toyota.png",
-    "label": "丰田 Toyota",
-    "model": "卡罗拉 / 雷凌 / 凯美瑞 / RAV4 等",
-    "notes": "标准无线 CarPlay / Android Auto 流程，按车机声明分辨率输出。",
-    "pairingHint": "在车机「设置 → 蓝牙与设备 → 添加新设备」中配对手机，并确认启用 Apple CarPlay 或 Android Auto。"
+    "label": "Toyota",
+    "model": "Corolla / Levin / Camry / RAV4, etc.",
+    "notes": "Standard wireless CarPlay / Android Auto flow using the display resolution reported by the head unit.",
+    "pairingHint": "Pair the phone under Settings → Bluetooth & Devices → Add New Device, and enable Apple CarPlay or Android Auto."
   },
   {
     "id": "bmw_id85",
-    "brand": "宝马 BMW",
+    "brand": "BMW",
     "icon": "brands/bmw.png",
     "label": "BMW ID7–ID8.5",
     "model": "MGU (iDrive 7 / 8 / 8.5)",
-    "notes": "由车机发起无线 CarPlay，按 MGU 流程从蓝牙交接到 Wi-Fi。",
-    "pairingHint": "在 iDrive 打开「移动设备 → 连接新设备」，选择手机名称并按提示确认。"
+    "notes": "Head-unit initiated wireless CarPlay with MGU Bluetooth-to-Wi-Fi handoff.",
+    "pairingHint": "In iDrive, open Mobile Devices → Connect New Device, select this phone and follow the prompts."
   },
   {
     "id": "bmw_id6",
-    "brand": "宝马 BMW",
+    "brand": "BMW",
     "icon": "brands/bmw.png",
     "label": "BMW ID6",
     "model": "NBT Evo (iDrive 6)",
-    "notes": "按 NBT Evo 声明协商音频，音频与主屏就绪后激活会话。",
-    "pairingHint": "适用于 NBT Evo，先在车机确认 Apple CarPlay 授权；MGU 和 IDC23 请使用各自模板。"
+    "notes": "Negotiates audio per NBT Evo advertisement and activates once audio and main screen are ready.",
+    "pairingHint": "For NBT Evo: confirm Apple CarPlay authorization on the head unit first. Use dedicated profiles for MGU or IDC23."
   },
   {
     "id": "bmw_id9",
-    "brand": "宝马 BMW",
+    "brand": "BMW",
     "icon": "brands/bmw.png",
     "label": "BMW ID9",
     "model": "IDC23 (iDrive 9)",
-    "notes": "支持 IPv6 端点，主屏与 HID 就绪后激活会话。",
-    "pairingHint": "先在车机确认 Apple CarPlay 授权，等待车机发起连接。"
+    "notes": "Supports IPv6 endpoints and activates once main screen and HID are ready.",
+    "pairingHint": "Confirm Apple CarPlay authorization on the head unit and wait for it to initiate the connection."
   },
   {
     "id": "mercedes_mbux",
-    "brand": "奔驰 Mercedes-Benz",
+    "brand": "Mercedes-Benz",
     "icon": "brands/mercedes.png",
-    "label": "奔驰 MBUX",
+    "label": "Mercedes-Benz MBUX",
     "model": "NTG6 / NTG7",
-    "notes": "适配 MBUX 无线 CarPlay / Android Auto 握手与屏幕资源生命周期。",
-    "pairingHint": "在 MBUX「电话 → 连接新设备」中配对蓝牙，并在弹窗中启用 CarPlay。"
+    "notes": "Adapted for MBUX wireless CarPlay / Android Auto handshake and screen resource lifecycle.",
+    "pairingHint": "In MBUX Phone → Connect New Device, pair Bluetooth and enable CarPlay when prompted."
   },
   {
     "id": "vag_mib",
-    "brand": "大众 / 奥迪 VAG",
+    "brand": "VW / Audi VAG",
     "icon": "brands/vag.png",
-    "label": "大众 / 奥迪 MIB3",
-    "model": "MIB3 / 无线 App-Connect",
-    "notes": "适用于大众、奥迪、斯柯达支持无线 CarPlay / Android Auto 的车机。",
-    "pairingHint": "在车机「App-Connect / 智能手机接口」中添加手机并允许无线连接。"
+    "label": "VW / Audi MIB3",
+    "model": "MIB3 / Wireless App-Connect",
+    "notes": "For Volkswagen, Audi and Skoda head units with wireless CarPlay / Android Auto.",
+    "pairingHint": "Add this phone under App-Connect or Smartphone Interface and allow wireless projection."
   },
   {
     "id": "audi_mhi2q",
-    "brand": "奥迪 Audi",
+    "brand": "Audi",
     "icon": "brands/audi.png",
     "label": "Audi MHI2Q",
     "model": "S4 B9 / MIB2 High Qualcomm",
-    "notes": "适用于安装 luka-dev 或 kamgurgul 补丁的 MHI2Q。优先使用车机通告，未发现端口时尝试 5000 / 7000。",
-    "pairingHint": "在奥迪 MMI 手机接口中配对蓝牙并确认启用无线 CarPlay。"
+    "notes": "For MHI2Q units with luka-dev or kamgurgul patches. Prefers mDNS, falls back to ports 5000 / 7000.",
+    "pairingHint": "Pair Bluetooth in Audi MMI Smartphone Interface and confirm wireless CarPlay."
   },
   {
     "id": "hyundai_ccnc",
-    "brand": "现代 / 起亚 Hyundai",
+    "brand": "Hyundai / Kia",
     "icon": "brands/hyundai.png",
-    "label": "现代 / 起亚 CCNC",
-    "model": "ccNC 无线互联",
-    "notes": "适配现代/起亚 ccNC 车机无线 CarPlay / Android Auto 连接流程。",
-    "pairingHint": "在车机「设置 → 设备连接 → 手机投屏」中添加新设备并确认配对。"
+    "label": "Hyundai / Kia ccNC",
+    "model": "ccNC Wireless Projection",
+    "notes": "Adapted for Hyundai / Kia ccNC wireless CarPlay and Android Auto connection flow.",
+    "pairingHint": "Open Settings → Device Connections → Phone Projection on the head unit to add and pair this phone."
   },
   {
     "id": "gm_cadillac",
-    "brand": "凯迪拉克 / 别克 / 雪佛兰",
+    "brand": "Cadillac / Buick / Chevrolet",
     "icon": "brands/cadillac.png",
-    "label": "通用 CUE / VCS",
-    "model": "凯迪拉克 / 别克 / 雪佛兰",
-    "notes": "适用于通用系无线 CarPlay / Android Auto 车机。",
-    "pairingHint": "在车机「电话 → 管理电话 → 添加电话」配对，并允许投屏连接。"
+    "label": "GM CUE / VCS",
+    "model": "Cadillac / Buick / Chevrolet",
+    "notes": "For General Motors wireless CarPlay / Android Auto head units.",
+    "pairingHint": "Pair under Phone → Manage Phones → Add Phone and allow projection."
   },
   {
     "id": "honda_nissan",
-    "brand": "本田 / 日产",
+    "brand": "Honda / Nissan",
     "icon": "brands/honda_nissan.png",
-    "label": "本田 / 日产",
+    "label": "Honda / Nissan",
     "model": "Honda CONNECT / NissanConnect",
-    "notes": "标准无线 CarPlay / Android Auto 流程。",
-    "pairingHint": "在车机「智能手机连接」菜单中选择连接新设备并确认蓝牙配对。"
+    "notes": "Standard wireless CarPlay / Android Auto flow.",
+    "pairingHint": "Select Connect New Device in the Smartphone Connection menu and confirm Bluetooth pairing."
   },
   {
     "id": "domestic_car",
-    "brand": "国产 / 改装车机",
+    "brand": "Aftermarket / Dongle",
     "icon": "brands/domestic.png",
-    "label": "改装盒 / 自主品牌车机",
-    "model": "Carlinkit / 君用 / 自主品牌",
-    "notes": "适用于后装无线互联盒子及支持无线 CarPlay / Android Auto 的自主品牌车机。",
-    "pairingHint": "先连接盒子或车机蓝牙，等待车机自动拉起 Wi-Fi 投屏。"
+    "label": "Aftermarket Box / Dongle",
+    "model": "Carlinkit / Wireless Adapter",
+    "notes": "For aftermarket wireless CarPlay / Android Auto adapters and compatible head units.",
+    "pairingHint": "Pair with the adapter or head unit over Bluetooth and wait for Wi-Fi projection to start."
   }
 ]
