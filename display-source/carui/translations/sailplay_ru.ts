@@ -1240,6 +1240,18 @@ Start music on your phone</source>
       <source>Save local connection logs for troubleshooting. Logs are never uploaded automatically even when enabled.</source>
       <translation>Сохраняет локальные журналы подключения для диагностики. Журналы никогда не отправляются автоматически, даже если включены.</translation>
     </message>
+    <message>
+      <source>Head-unit profiles, HEVC negotiation and phone UI reference</source>
+      <translation>Профили головных устройств, согласование HEVC и референс мобильного UI</translation>
+    </message>
+    <message>
+      <source>Wireless CarPlay protocol notes and multi-vehicle compatibility reference</source>
+      <translation>Заметки по протоколу беспроводного CarPlay и совместимости с авто</translation>
+    </message>
+    <message>
+      <source>Hardware H.264 and HEVC video encoding</source>
+      <translation>Аппаратное кодирование видео H.264 и HEVC</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

@@ -1240,6 +1240,18 @@ Musik auf dem Telefon starten</translation>
       <source>Save local connection logs for troubleshooting. Logs are never uploaded automatically even when enabled.</source>
       <translation>Speichert lokale Verbindungsprotokolle zur Fehlerbehebung. Protokolle werden auch bei Aktivierung nie automatisch hochgeladen.</translation>
     </message>
+    <message>
+      <source>Head-unit profiles, HEVC negotiation and phone UI reference</source>
+      <translation>Fahrzeugprofile, HEVC-Aushandlung und Telefon-UI-Referenz</translation>
+    </message>
+    <message>
+      <source>Wireless CarPlay protocol notes and multi-vehicle compatibility reference</source>
+      <translation>Wireless-CarPlay-Protokollnotizen und Mehrfahrzeug-Kompatibilitätsreferenz</translation>
+    </message>
+    <message>
+      <source>Hardware H.264 and HEVC video encoding</source>
+      <translation>Hardware-H.264- und HEVC-Videokodierung</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

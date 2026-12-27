@@ -1240,6 +1240,18 @@ Start music on your phone</source>
       <source>Save local connection logs for troubleshooting. Logs are never uploaded automatically even when enabled.</source>
       <translation>在本地保存连接诊断日志以便排查问题。即便开启也不会自动上传日志。</translation>
     </message>
+    <message>
+      <source>Head-unit profiles, HEVC negotiation and phone UI reference</source>
+      <translation>车机模板档案、HEVC 协商与手机端界面参考</translation>
+    </message>
+    <message>
+      <source>Wireless CarPlay protocol notes and multi-vehicle compatibility reference</source>
+      <translation>无线 CarPlay 协议资料与多车型兼容性参考</translation>
+    </message>
+    <message>
+      <source>Hardware H.264 and HEVC video encoding</source>
+      <translation>硬件 H.264 与 HEVC 视频编码</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

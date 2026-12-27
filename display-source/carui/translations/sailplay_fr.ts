@@ -1240,6 +1240,18 @@ Lancez la musique sur votre téléphone</translation>
       <source>Save local connection logs for troubleshooting. Logs are never uploaded automatically even when enabled.</source>
       <translation>Enregistre les journaux de connexion en local pour le dépannage. Les journaux ne sont jamais envoyés automatiquement, même activés.</translation>
     </message>
+    <message>
+      <source>Head-unit profiles, HEVC negotiation and phone UI reference</source>
+      <translation>Profils d'autoradio, négociation HEVC et référence UI mobile</translation>
+    </message>
+    <message>
+      <source>Wireless CarPlay protocol notes and multi-vehicle compatibility reference</source>
+      <translation>Notes sur le protocole CarPlay sans fil et compatibilité multi-véhicules</translation>
+    </message>
+    <message>
+      <source>Hardware H.264 and HEVC video encoding</source>
+      <translation>Encodage vidéo matériel H.264 et HEVC</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>
