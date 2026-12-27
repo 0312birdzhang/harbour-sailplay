@@ -149,24 +149,24 @@ class PrivateRotatingHandler(logging.Handler):
             marker = b' [truncated]\n'
             data = data[:max(0, limit - len(marker))].decode('utf-8', 'ignore').encode('utf-8') + marker[:limit]
         directory = os.path.dirname(self.baseFilename)
-        os.makedirs(directory, mode=0o700, exist_ok=True)
+        os.makedirs(directory, mode=0o755, exist_ok=True)
         if self.private_directory:
-            os.chmod(directory, 0o700)
+            os.chmod(directory, 0o755)
         flags = os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
         lock_fd = os.open(self.baseFilename + '.lock', flags | os.O_RDWR, 0o600)
         fd = None
         try:
             os.fchmod(lock_fd, 0o600)
             fcntl.flock(lock_fd, fcntl.LOCK_EX)
-            fd = os.open(self.baseFilename, flags | os.O_WRONLY | os.O_APPEND, 0o600)
-            os.fchmod(fd, 0o600)
+            fd = os.open(self.baseFilename, flags | os.O_WRONLY | os.O_APPEND, 0o644)
+            os.fchmod(fd, 0o644)
             size = os.fstat(fd).st_size
             if size and size + len(data) > self.maxBytes:
                 os.close(fd)
                 fd = None
                 self._rotate()
-                fd = os.open(self.baseFilename, flags | os.O_WRONLY | os.O_APPEND, 0o600)
-                os.fchmod(fd, 0o600)
+                fd = os.open(self.baseFilename, flags | os.O_WRONLY | os.O_APPEND, 0o644)
+                os.fchmod(fd, 0o644)
             with os.fdopen(fd, 'ab') as output:
                 fd = None
                 output.write(data)

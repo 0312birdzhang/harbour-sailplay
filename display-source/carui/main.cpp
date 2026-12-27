@@ -1940,15 +1940,39 @@ public:
             out.write(stateFile.readAll());
             out.write("\n");
         }
-        out.write("=== sailplay.service journal (last 200 lines) ===\n");
-        QProcess proc;
-        proc.start(QStringLiteral("/bin/journalctl"),
-                   QStringList() << QStringLiteral("-u") << QStringLiteral("sailplay.service")
-                                 << QStringLiteral("-n") << QStringLiteral("200")
-                                 << QStringLiteral("--no-pager"));
-        if (proc.waitForFinished(5000)) {
-            out.write(proc.readAllStandardOutput());
-            out.write(proc.readAllStandardError());
+        QDir logDir(QStringLiteral("/var/lib/sailplay/logs"));
+        const QFileInfoList logFiles = logDir.entryInfoList(
+            QStringList() << QStringLiteral("*.log") << QStringLiteral("*.log.*"),
+            QDir::Files | QDir::Readable,
+            QDir::Time);
+        int exportedCount = 0;
+        const qint64 maxBytesPerFile = 512 * 1024;
+        for (const QFileInfo &fi : logFiles) {
+            if (exportedCount >= 8) break;
+            QFile f(fi.absoluteFilePath());
+            if (!f.open(QIODevice::ReadOnly)) continue;
+            out.write(QStringLiteral("\n=== %1 (%2 bytes) ===\n")
+                .arg(fi.fileName()).arg(fi.size()).toUtf8());
+            if (f.size() > maxBytesPerFile) {
+                f.seek(f.size() - maxBytesPerFile);
+                out.write("...[truncated to last 512 KB]...\n");
+            }
+            out.write(f.readAll());
+            out.write("\n");
+            f.close();
+            exportedCount++;
+        }
+        if (exportedCount == 0) {
+            out.write("\n=== sailplay.service journal (last 200 lines) ===\n");
+            QProcess proc;
+            proc.start(QStringLiteral("/bin/journalctl"),
+                       QStringList() << QStringLiteral("-u") << QStringLiteral("sailplay.service")
+                                     << QStringLiteral("-n") << QStringLiteral("200")
+                                     << QStringLiteral("--no-pager"));
+            if (proc.waitForFinished(5000)) {
+                out.write(proc.readAllStandardOutput());
+                out.write(proc.readAllStandardError());
+            }
         }
         out.close();
         return filePath;
