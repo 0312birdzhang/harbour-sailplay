@@ -783,6 +783,9 @@ class CarUiController : public QObject
     Q_PROPERTY(int audioFormatIndex READ audioFormatIndex NOTIFY projectionProtocolChanged)
     Q_PROPERTY(int videoEncoderIndex READ videoEncoderIndex NOTIFY projectionProtocolChanged)
     Q_PROPERTY(int videoCodecIndex READ videoCodecIndex NOTIFY projectionProtocolChanged)
+    Q_PROPERTY(QString drivingSide READ drivingSide NOTIFY projectionProtocolChanged)
+    Q_PROPERTY(double dashboardSplitRatio READ dashboardSplitRatio NOTIFY projectionProtocolChanged)
+    Q_PROPERTY(bool dashboardMapOnRight READ dashboardMapOnRight NOTIFY projectionProtocolChanged)
     Q_PROPERTY(bool dashboardActive READ dashboardActive NOTIFY currentAppChanged)
     Q_PROPERTY(bool dayTheme READ dayTheme NOTIFY themeSettingsChanged)
     Q_PROPERTY(QString dayStart READ dayStart NOTIFY themeSettingsChanged)
@@ -1832,6 +1835,55 @@ public:
         QDir().mkpath(QDir::homePath() + QStringLiteral("/.config/sailplay"));
         QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
         settings.setValue(QStringLiteral("Projection/videoCodec"), index == 1 ? QStringLiteral("hevc") : QStringLiteral("h264"));
+        settings.sync();
+        emit projectionProtocolChanged();
+    }
+
+    QString drivingSide() const
+    {
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        const QString side = settings.value(QStringLiteral("Projection/drivingSide"), QStringLiteral("left")).toString();
+        return side == QStringLiteral("right") ? QStringLiteral("right") : QStringLiteral("left");
+    }
+
+    Q_INVOKABLE void setDrivingSide(const QString &side)
+    {
+        const QString normalized = (side == QStringLiteral("right")) ? QStringLiteral("right") : QStringLiteral("left");
+        QDir().mkpath(QDir::homePath() + QStringLiteral("/.config/sailplay"));
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        settings.setValue(QStringLiteral("Projection/drivingSide"), normalized);
+        settings.sync();
+        emit projectionProtocolChanged();
+    }
+
+    double dashboardSplitRatio() const
+    {
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        const double ratio = settings.value(QStringLiteral("Projection/dashboardSplitRatio"), 0.65).toDouble();
+        return qBound(0.35, ratio, 0.78);
+    }
+
+    Q_INVOKABLE void setDashboardSplitRatio(double ratio)
+    {
+        const double clamped = qBound(0.35, ratio, 0.78);
+        QDir().mkpath(QDir::homePath() + QStringLiteral("/.config/sailplay"));
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        settings.setValue(QStringLiteral("Projection/dashboardSplitRatio"), clamped);
+        settings.sync();
+        emit projectionProtocolChanged();
+    }
+
+    bool dashboardMapOnRight() const
+    {
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        return settings.value(QStringLiteral("Projection/dashboardMapOnRight"), false).toBool();
+    }
+
+    Q_INVOKABLE void setDashboardMapOnRight(bool mapOnRight)
+    {
+        QDir().mkpath(QDir::homePath() + QStringLiteral("/.config/sailplay"));
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        settings.setValue(QStringLiteral("Projection/dashboardMapOnRight"), mapOnRight);
         settings.sync();
         emit projectionProtocolChanged();
     }

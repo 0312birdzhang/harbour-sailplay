@@ -1252,6 +1252,30 @@ Lancez la musique sur votre téléphone</translation>
       <source>Hardware H.264 and HEVC video encoding</source>
       <translation>Encodage vidéo matériel H.264 et HEVC</translation>
     </message>
+    <message>
+      <source>Driving side</source>
+      <translation>Côté de conduite (position du dock)</translation>
+    </message>
+    <message>
+      <source>Left-hand drive (dock on left)</source>
+      <translation>Conduite à gauche (dock à gauche)</translation>
+    </message>
+    <message>
+      <source>Right-hand drive (dock on right)</source>
+      <translation>Conduite à droite (dock à droite)</translation>
+    </message>
+    <message>
+      <source>Dashboard layout</source>
+      <translation>Disposition du tableau de bord</translation>
+    </message>
+    <message>
+      <source>Map on left, music on right</source>
+      <translation>Carte à gauche, musique à droite</translation>
+    </message>
+    <message>
+      <source>Music on left, map on right</source>
+      <translation>Musique à gauche, carte à droite</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

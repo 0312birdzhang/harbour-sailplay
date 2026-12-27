@@ -1252,6 +1252,30 @@ Musik auf dem Telefon starten</translation>
       <source>Hardware H.264 and HEVC video encoding</source>
       <translation>Hardware-H.264- und HEVC-Videokodierung</translation>
     </message>
+    <message>
+      <source>Driving side</source>
+      <translation>Fahrerseite (Dock-Position)</translation>
+    </message>
+    <message>
+      <source>Left-hand drive (dock on left)</source>
+      <translation>Linkslenker (Dock links)</translation>
+    </message>
+    <message>
+      <source>Right-hand drive (dock on right)</source>
+      <translation>Rechtslenker (Dock rechts)</translation>
+    </message>
+    <message>
+      <source>Dashboard layout</source>
+      <translation>Dashboard-Layout</translation>
+    </message>
+    <message>
+      <source>Map on left, music on right</source>
+      <translation>Karte links, Musik rechts</translation>
+    </message>
+    <message>
+      <source>Music on left, map on right</source>
+      <translation>Musik links, Karte rechts</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

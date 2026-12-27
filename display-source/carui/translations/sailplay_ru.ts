@@ -1252,6 +1252,30 @@ Start music on your phone</source>
       <source>Hardware H.264 and HEVC video encoding</source>
       <translation>Аппаратное кодирование видео H.264 и HEVC</translation>
     </message>
+    <message>
+      <source>Driving side</source>
+      <translation>Расположение руля (панель Dock)</translation>
+    </message>
+    <message>
+      <source>Left-hand drive (dock on left)</source>
+      <translation>Левый руль (Dock слева)</translation>
+    </message>
+    <message>
+      <source>Right-hand drive (dock on right)</source>
+      <translation>Правый руль (Dock справа)</translation>
+    </message>
+    <message>
+      <source>Dashboard layout</source>
+      <translation>Макет панели</translation>
+    </message>
+    <message>
+      <source>Map on left, music on right</source>
+      <translation>Карта слева, музыка справа</translation>
+    </message>
+    <message>
+      <source>Music on left, map on right</source>
+      <translation>Музыка слева, карта справа</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

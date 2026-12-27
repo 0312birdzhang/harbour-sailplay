@@ -44,8 +44,8 @@ Window {
     property real safeRight: safeValid ? rawSafeRight / scale : 0
     property real safeBottom: safeValid ? rawSafeBottom / scale : 0
     property var apps: carController.tiles
-    property int gridColumns: Math.max(1, Math.min(6, Math.floor((safeArea.width - dock.width - 64) / 350)))
-    property int gridRows: Math.max(1, Math.min(4, Math.floor((safeArea.height - 114) / 270)))
+    property int gridColumns: Math.max(1, Math.min(6, Math.floor((safeArea.contentW - 64) / 350)))
+    property int gridRows: Math.max(1, Math.min(4, Math.floor((safeArea.contentH - 114) / 270)))
     property int pageSize: gridColumns * gridRows
     property int pageCount: Math.max(1, Math.ceil((apps.length + 3) / pageSize))
     property bool settingsOpen: false
@@ -77,12 +77,25 @@ Window {
         y: root.safeTop
         width: Math.max(320, root.width - root.safeLeft - root.safeRight)
         height: Math.max(240, root.height - root.safeTop - root.safeBottom)
+        readonly property bool bottomDock: root.portrait
+        readonly property bool rightDock: !bottomDock && carController.drivingSide === "right"
+        readonly property real contentX: (!bottomDock && !rightDock) ? dock.width : 0
+        readonly property real contentW: bottomDock ? width : Math.max(180, width - dock.width)
+        readonly property real contentH: bottomDock ? Math.max(180, height - dock.height) : height
     Item {
         id: dock
-        width: Math.round(140 * root.scale) / root.scale; height: parent.height
+        readonly property real sideW: Math.round(140 * root.scale) / root.scale
+        readonly property real bottomH: Math.round(112 * root.scale) / root.scale
+        x: safeArea.bottomDock ? 0 : (safeArea.rightDock ? safeArea.width - sideW : 0)
+        y: safeArea.bottomDock ? safeArea.height - bottomH : 0
+        width: safeArea.bottomDock ? safeArea.width : sideW
+        height: safeArea.bottomDock ? bottomH : safeArea.height
         Rectangle {
             id: dockPill
-            x: 12; y: 16; width: parent.width - 12; height: parent.height - 32
+            x: safeArea.bottomDock ? 16 : (safeArea.rightDock ? 0 : 12)
+            y: safeArea.bottomDock ? 0 : 16
+            width: safeArea.bottomDock ? parent.width - 32 : parent.width - 12
+            height: safeArea.bottomDock ? parent.height - 12 : parent.height - 32
             radius: 22
             color: carPalette.ambience ? carPalette.surface : carPalette.dock
             border.width: carPalette.ambience ? 1 : 0
@@ -161,7 +174,7 @@ Window {
     Silica.SlideshowView {
         id: pages
         visible: carController.currentApp === "" && !carController.dashboardActive && !carController.musicActive && !root.settingsOpen
-        x: dock.width; width: safeArea.width - x; height: safeArea.height - 66
+        x: safeArea.contentX; width: safeArea.contentW; height: safeArea.contentH - 66
         itemWidth: width; itemHeight: height
         orientation: Qt.Horizontal
         function goToPage(page) {
@@ -251,16 +264,23 @@ Window {
         id: dashboard
         objectName: "dashboard"
         visible: carController.dashboardActive || carController.musicActive
-        x: dock.width; width: safeArea.width - x; height: safeArea.height
+        x: safeArea.contentX; width: safeArea.contentW; height: safeArea.contentH
         // Horizontal design units scale with width; vertical spacing follows height.
         property real verticalGap: height * 16 / 720
-        property real mapWidth: (width - 48) * 0.65
+        property bool draggingSplit: false
+        property real dragSplitRatio: carController.dashboardSplitRatio
+        property real activeSplitRatio: draggingSplit ? dragSplitRatio : carController.dashboardSplitRatio
+        readonly property bool mapOnRight: carController.dashboardMapOnRight
+        property real mapWidth: Math.max(220, Math.min(width - 48 - 220, (width - 48) * activeSplitRatio))
+        readonly property real sideWidth: Math.max(220, width - mapWidth - 48)
+        readonly property real mapX: mapOnRight ? (sideWidth + 32) : 16
+        readonly property real sideX: mapOnRight ? 16 : (mapWidth + 32)
         DashboardInfoCard {
             id: dashboardInfoCard
             objectName: "dashboardInfoCard"
             visible: !carController.musicActive
-            x: parent.mapWidth + 32; y: parent.verticalGap
-            width: parent.width - parent.mapWidth - 48
+            x: parent.sideX; y: parent.verticalGap
+            width: parent.sideWidth
             height: (parent.height - 3 * parent.verticalGap) * 0.27
             provider: carController.dashboardNavigationTemplate ? carController.navigation : null
             palette: carPalette
@@ -268,7 +288,7 @@ Window {
         Rectangle {
             objectName: "dashboardMapCard"
             visible: !carController.musicActive
-            x: 16; y: parent.verticalGap; width: parent.mapWidth; height: parent.height - 2 * parent.verticalGap
+            x: parent.mapX; y: parent.verticalGap; width: parent.mapWidth; height: parent.height - 2 * parent.verticalGap
             radius: 22; color: carPalette.surface; clip: true
             Text { anchors.centerIn: parent; width: parent.width - 40; wrapMode: Text.WordWrap
                 horizontalAlignment: Text.AlignHCenter; color: carPalette.secondary; font.pixelSize: 26
@@ -290,12 +310,55 @@ Window {
                 onClicked: carController.dockClicked(carController.dashboardMapApp)
             }
         }
+        Item {
+            id: dashboardSplitHandle
+            objectName: "dashboardSplitHandle"
+            visible: !carController.musicActive && dashboard.width >= 520
+            x: (dashboard.mapOnRight ? dashboard.sideWidth : dashboard.mapWidth) + 16 - 10
+            y: dashboard.verticalGap
+            width: 36
+            height: dashboard.height - 2 * dashboard.verticalGap
+            z: 20
+            Rectangle {
+                anchors.centerIn: parent
+                width: dashboard.draggingSplit ? 8 : 5
+                height: Math.min(120, parent.height * 0.28)
+                radius: width / 2
+                color: dashboard.draggingSplit ? carPalette.highlightColor : carPalette.text
+                opacity: dashboard.draggingSplit ? 0.9 : 0.28
+            }
+            MouseArea {
+                anchors.fill: parent
+                property real startX: 0
+                property real startMapW: 0
+                onPressed: {
+                    startX = mapToItem(dashboard, mouse.x, mouse.y).x
+                    startMapW = dashboard.mapWidth
+                    dashboard.dragSplitRatio = carController.dashboardSplitRatio
+                    dashboard.draggingSplit = true
+                }
+                onPositionChanged: {
+                    if (!dashboard.draggingSplit) return
+                    var curX = mapToItem(dashboard, mouse.x, mouse.y).x
+                    var avail = Math.max(1, dashboard.width - 48)
+                    var delta = dashboard.mapOnRight ? (startX - curX) : (curX - startX)
+                    var nextRatio = (startMapW + delta) / avail
+                    dashboard.dragSplitRatio = Math.max(0.35, Math.min(0.78, nextRatio))
+                }
+                onReleased: {
+                    if (!dashboard.draggingSplit) return
+                    dashboard.draggingSplit = false
+                    carController.setDashboardSplitRatio(dashboard.dragSplitRatio)
+                }
+                onCanceled: dashboard.draggingSplit = false
+            }
+        }
         Rectangle {
             id: musicCard
             objectName: "musicCard"
-            x: carController.musicActive ? 16 : parent.mapWidth + 32
+            x: carController.musicActive ? 16 : parent.sideX
             y: carController.musicActive ? parent.verticalGap : dashboardInfoCard.y + dashboardInfoCard.height + parent.verticalGap
-            width: carController.musicActive ? parent.width - 32 : parent.width - parent.mapWidth - 48
+            width: carController.musicActive ? parent.width - 32 : parent.sideWidth
             height: parent.height - y - parent.verticalGap
             radius: 22; color: carPalette.surface
             property var player: lockscreenMusic.localController
@@ -710,8 +773,8 @@ Window {
     ContentPage {
         objectName: "contentPage"
         visible: carController.contentActive
-        x: dock.width + 16; y: 16
-        width: safeArea.width - x - 16; height: safeArea.height - 32
+        x: safeArea.contentX + 16; y: 16
+        width: safeArea.contentW - 32; height: safeArea.contentH - 32
         provider: carController.content
         palette: carPalette
         player: contentPlayer.available ? contentPlayer : globalNowPlaying
@@ -768,15 +831,15 @@ Window {
     Connections { target: carController; onCurrentAppChanged: contentPlayer.pin() }
     NavigationCard {
         visible: carController.navigationActive
-        x: dock.width + 16
+        x: safeArea.contentX + 16
         y: 16
-        width: safeArea.width - x - 16
-        height: safeArea.height - 32
+        width: safeArea.contentW - 32
+        height: safeArea.contentH - 32
         provider: carController.navigation
         palette: carPalette
     }
     Row {
-        visible: pages.visible; y: safeArea.height - 45; x: dock.width + (pages.width - width) / 2; spacing: 16
+        visible: pages.visible; y: safeArea.contentH - 45; x: safeArea.contentX + (pages.width - width) / 2; spacing: 16
         Repeater {
             model: root.pageCount
             Rectangle {
@@ -793,16 +856,16 @@ Window {
     }
     Rectangle {
         visible: root.notice !== ""
-        x: dock.width + 180; y: safeArea.height - 132
-        width: safeArea.width - x - 180; height: 66; radius: 16; color: carPalette.notice
+        x: safeArea.contentX + 180; y: safeArea.contentH - 132
+        width: Math.max(200, safeArea.contentW - 360); height: 66; radius: 16; color: carPalette.notice
         Text { anchors.centerIn: parent; text: root.notice; color: carPalette.text; font.pixelSize: 28 }
     }
     CarSettingsPanel {
         visible: root.settingsOpen && carController.currentApp === "" && !carController.dashboardActive && !carController.musicActive
-        x: dock.width + 16
+        x: safeArea.contentX + 16
         y: 16
-        width: safeArea.width - x - 16
-        height: safeArea.height - 32
+        width: safeArea.contentW - 32
+        height: safeArea.contentH - 32
         palette: carPalette
         onClosed: root.settingsOpen = false
     }

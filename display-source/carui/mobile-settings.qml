@@ -358,6 +358,14 @@ ApplicationWindow {
 
                     SectionHeader { text: qsTranslate("Sailplay", "Car display theme") }
                     ComboBox {
+                        label: qsTranslate("Sailplay", "Driving side")
+                        currentIndex: carController.drivingSide === "right" ? 1 : 0
+                        menu: ContextMenu {
+                            MenuItem { text: qsTranslate("Sailplay", "Left-hand drive (dock on left)"); onClicked: carController.setDrivingSide("left") }
+                            MenuItem { text: qsTranslate("Sailplay", "Right-hand drive (dock on right)"); onClicked: carController.setDrivingSide("right") }
+                        }
+                    }
+                    ComboBox {
                         id: themeModeComboBox
                         objectName: "themeModeComboBox"
                         label: qsTranslate("Sailplay", "Theme mode")
@@ -408,6 +416,14 @@ ApplicationWindow {
                     }
 
                     SectionHeader { text: qsTranslate("Sailplay", "Dashboard") }
+                    ComboBox {
+                        label: qsTranslate("Sailplay", "Dashboard layout")
+                        currentIndex: carController.dashboardMapOnRight ? 1 : 0
+                        menu: ContextMenu {
+                            MenuItem { text: qsTranslate("Sailplay", "Map on left, music on right"); onClicked: carController.setDashboardMapOnRight(false) }
+                            MenuItem { text: qsTranslate("Sailplay", "Music on left, map on right"); onClicked: carController.setDashboardMapOnRight(true) }
+                        }
+                    }
                     ValueButton {
                         objectName: "dashboardWeatherButton"
                         label: qsTranslate("Sailplay", "Dashboard weather")
