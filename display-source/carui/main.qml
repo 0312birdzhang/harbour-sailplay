@@ -11,6 +11,8 @@ Window {
     Item {
     CarPalette { id: carPalette }
     id: root
+    focus: true
+    Keys.onPressed: focusNav.handleKey(event)
     property bool portrait: projectionWindow.height > projectionWindow.width
     property real physicalWidthMm: Number(safeInsets.widthPhysical || 0)
     property real physicalHeightMm: Number(safeInsets.heightPhysical || 0)
@@ -49,6 +51,7 @@ Window {
     property int pageSize: gridColumns * gridRows
     property int pageCount: Math.max(1, Math.ceil((apps.length + 3) / pageSize))
     property bool settingsOpen: false
+    onSettingsOpenChanged: focusNav.scheduleRefresh()
     onPageCountChanged: if (pages.currentIndex >= pageCount) pages.goToPage(pageCount - 1)
     property int battery: status.battery === undefined ? -1 : status.battery
     property int mobile: status.mobileStrength === undefined ? -1 : status.mobileStrength
@@ -874,6 +877,37 @@ Window {
         anchors.fill: parent
         z: 200
         source: "IncomingCallBanner.qml"
+    }
+    FocusNavigator {
+        id: focusNav
+        scopeItem: safeArea
+        dockItem: dock
+        callBannerRoot: callBannerLoader.item
+        keyHost: root
+        palette: carPalette
+        pagesView: pages
+        settingsOpen: root.settingsOpen
+        queueOpen: musicCard.queueOpen
+        onHomeRequested: {
+            if (root.settingsOpen) { root.settingsOpen = false; return }
+            if (musicCard.queueOpen) { musicCard.queueOpen = false; return }
+            carController.homeClicked()
+        }
+        onBackRequested: {
+            if (lockscreenMusic.playerMenuOpen) { lockscreenMusic.playerMenuOpen = false; return }
+            if (musicCard.queueOpen) { musicCard.queueOpen = false; return }
+            if (root.settingsOpen) { root.settingsOpen = false; return }
+            if (carController.musicActive || carController.contentActive
+                    || carController.navigationActive || carController.currentApp !== "") {
+                carController.homeClicked()
+            }
+        }
+    }
+    Connections {
+        target: carController
+        onCurrentAppChanged: focusNav.scheduleRefresh()
+        onDashboardActiveChanged: focusNav.scheduleRefresh()
+        onMusicActiveChanged: focusNav.scheduleRefresh()
     }
     }
     }

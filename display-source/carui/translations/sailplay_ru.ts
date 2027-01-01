@@ -1412,6 +1412,34 @@ Start music on your phone</source>
       <source>Pair with the adapter or head unit over Bluetooth and wait for Wi-Fi projection to start.</source>
       <translation>Подключитесь к адаптеру или ГУ по Bluetooth и дождитесь запуска Wi-Fi-проекции.</translation>
     </message>
+    <message>
+      <source>Non-touchscreen controls</source>
+      <translation>Управление без сенсорного экрана</translation>
+    </message>
+    <message>
+      <source>Forward knob and button input</source>
+      <translation>Передавать ввод с шайбы и кнопок</translation>
+    </message>
+    <message>
+      <source>Forward hardware rotary knob and D-pad keys to Sailplay (for cars without a touchscreen). Reconnect after changing.</source>
+      <translation>Передавать ввод с поворотной шайбы и крестовины в Sailplay (для автомобилей без сенсорного экрана). Переподключитесь после изменения.</translation>
+    </message>
+    <message>
+      <source>Reverse vertical direction</source>
+      <translation>Инвертировать вертикальное направление</translation>
+    </message>
+    <message>
+      <source>Invert rotary knob scrolling and up/down direction. Reconnect after changing.</source>
+      <translation>Инвертировать прокрутку шайбы и направление вверх/вниз. Переподключитесь после изменения.</translation>
+    </message>
+    <message>
+      <source>Reverse horizontal direction</source>
+      <translation>Инвертировать горизонтальное направление</translation>
+    </message>
+    <message>
+      <source>Invert left/right direction for knob tilt and D-pad controls. Reconnect after changing.</source>
+      <translation>Инвертировать направление влево/вправо для шайбы и крестовины. Переподключитесь после изменения.</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

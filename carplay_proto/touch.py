@@ -107,25 +107,26 @@ class TouchInput:
         self.sock.sendto('T {} {} {}'.format(int(down),x,y).encode('ascii'),self.path)
 
     def command(self,value):
-        if value.get('type')!='hidSendReport': return
+        if value.get('type')!='hidSendReport': return False
         layout=self.layouts.get(str(value.get('uuid')))
         if layout is None:
             if self.debug_reports < 5:
                 print('Touch unknown uuid={!r} known={}'.format(value.get('uuid'),list(self.layouts)),flush=True)
                 self.debug_reports+=1
-            return
+            return False
         down,x,y=decode_touch(layout,bytes(value['hidReport']),self.width,self.height)
         # Drop idle (0,0,up) reports when already released and redundant identical moves.
         if not down and not self.down and x == 0 and y == 0:
-            return
+            return True
         if down and self.down and x == self.x and y == self.y:
-            return
+            return True
         if self.debug_reports < 5:
             print('Touch report uuid={} bytes={} decoded=({}, {}, {})'.format(value.get('uuid'),bytes(value['hidReport']).hex(),down,x,y),flush=True)
             self.debug_reports+=1
         self.send(down,x,y)
         self.x,self.y,self.down=x,y,down
         if down: print('Touch down/move x={} y={}'.format(x,y),flush=True)
+        return True
 
     def close(self):
         if self.down:

@@ -489,6 +489,21 @@ class UdpKeepAlive:
             pass
 
 
+def log_hid_devices(devices):
+    """Log declared /info hidDevices and their raw HID descriptors for knob/button diagnostics."""
+    if not isinstance(devices, list):
+        return
+    print('HID devices declared: {}'.format(len(devices)), flush=True)
+    for idx, dev in enumerate(devices):
+        if not isinstance(dev, dict):
+            continue
+        desc = dev.get('hidDescriptor')
+        desc_hex = bytes(desc)[:512].hex() if isinstance(desc, (bytes, bytearray)) else ''
+        print('HID device[{}] uuid={!r} name={!r} displayUUID={!r} productID={!r} descriptor={}'.format(
+            idx, dev.get('uuid'), dev.get('name'), dev.get('displayUUID'),
+            dev.get('productID'), desc_hex), flush=True)
+
+
 def arm_hid_devices(client, info):
     """Send hidSetInputMode=0 for each /info hidDevice so strict HUs report touch/keys."""
     devices = info.get('hidDevices')
@@ -554,13 +569,22 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
         def iap_hid(kind,component,data=b''):
             if kind=='start':iap_hid_descriptors[component]=data
             elif kind=='stop':iap_hid_descriptors.pop(component,None)
-            if not media:return
-            if kind=='stop':media.iap_stop(component)
-            elif kind=='start':media.iap_start(component,iap_hid_descriptors.pop(component))
+            if not media and not hid_nav:return
+            if kind=='stop':
+                if media:media.iap_stop(component)
+                if hid_nav:hid_nav.iap_stop(component)
+            elif kind=='start':
+                desc=iap_hid_descriptors.pop(component)
+                if media:media.iap_start(component,desc)
+                if hid_nav:hid_nav.iap_start(component,desc)
             else:
                 if component in iap_hid_descriptors:
-                    media.iap_start(component,iap_hid_descriptors.pop(component))
-                media.iap_report(component,data)
+                    desc=iap_hid_descriptors.pop(component)
+                    if media:media.iap_start(component,desc)
+                    if hid_nav:hid_nav.iap_start(component,desc)
+                handled_iap=media.iap_report(component,data) if media else False
+                if hid_nav and not handled_iap:
+                    hid_nav.iap_report(component,data)
         iap_tunnel=IAPTunnel(lambda sock,stop:iap_link(sock,stop,on_hid=iap_hid),lambda data:send_iap(client,data))
     def event_command(value):
         nonlocal current_insets
@@ -601,7 +625,13 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
         if hid_nav and not handled:
             handled=hid_nav.command(value)
         if touch and not handled:
-            touch.command(value)
+            handled=bool(touch.command(value))
+        if value.get('type')=='hidSendReport' and not handled:
+            if unhandled_hid_reports[0] < 200:
+                raw=bytes(value.get('hidReport',b''))
+                print('HID unhandled report uuid={!r} bytes={}'.format(
+                    value.get('uuid'),raw.hex()),flush=True)
+                unhandled_hid_reports[0]+=1
         if value.get('type')=='requestUI':
             resume.set()
             return {'status':0}
@@ -635,16 +665,26 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             print('Audio duck command={} volumeDb={} senderGain={}'.format(
                 value['type'],volume,audio.gain),flush=True)
     if live:
+        unhandled_hid_reports=[0]
+        log_hid_devices(info.get('hidDevices',[]))
         from .mediakeys import MediaKeys
         media=MediaKeys(info.get('hidDevices',[]))
+        from .displaysettings import load_non_touch_inversion, load_non_touch_keys
         from .hidnav import HidNavigation
-        hid_nav=HidNavigation(info.get('hidDevices',[]))
+        rev_v, rev_h = load_non_touch_inversion()
+        hid_nav=HidNavigation(
+            info.get('hidDevices',[]),
+            forward_keys=load_non_touch_keys(),
+            reverse_vertical=rev_v,
+            reverse_horizontal=rev_h,
+        )
         from .touch import TouchInput
         try:
             touch=TouchInput(info.get('hidDevices',[]),display['uuid'],width,height)
         except ValueError:
             if not hid_nav.devices:
                 raise
+            hid_nav.enable_forwarding()
             print('Touch HID absent; continuing with rotary/dpad HID navigation',flush=True)
     events = None
     video = None

@@ -1412,6 +1412,34 @@ Start music on your phone</source>
       <source>Pair with the adapter or head unit over Bluetooth and wait for Wi-Fi projection to start.</source>
       <translation>先连接盒子或车机蓝牙，等待车机自动拉起 Wi-Fi 投屏。</translation>
     </message>
+    <message>
+      <source>Non-touchscreen controls</source>
+      <translation>非触屏控制</translation>
+    </message>
+    <message>
+      <source>Forward knob and button input</source>
+      <translation>转发旋钮与按键输入</translation>
+    </message>
+    <message>
+      <source>Forward hardware rotary knob and D-pad keys to Sailplay (for cars without a touchscreen). Reconnect after changing.</source>
+      <translation>将车机旋钮和方向键输入转发到 Sailplay（适用于无触屏车机）。修改后需重新连接。</translation>
+    </message>
+    <message>
+      <source>Reverse vertical direction</source>
+      <translation>上下方向反转</translation>
+    </message>
+    <message>
+      <source>Invert rotary knob scrolling and up/down direction. Reconnect after changing.</source>
+      <translation>反转旋钮旋转与上下移动方向。修改后需重新连接。</translation>
+    </message>
+    <message>
+      <source>Reverse horizontal direction</source>
+      <translation>左右方向反转</translation>
+    </message>
+    <message>
+      <source>Invert left/right direction for knob tilt and D-pad controls. Reconnect after changing.</source>
+      <translation>反转旋钮拨动与方向键的左右方向。修改后需重新连接。</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

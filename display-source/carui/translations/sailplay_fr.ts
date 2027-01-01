@@ -1412,6 +1412,34 @@ Lancez la musique sur votre téléphone</translation>
       <source>Pair with the adapter or head unit over Bluetooth and wait for Wi-Fi projection to start.</source>
       <translation>Associez l'adaptateur ou l'autoradio en Bluetooth et attendez le démarrage de la projection Wi-Fi.</translation>
     </message>
+    <message>
+      <source>Non-touchscreen controls</source>
+      <translation>Commandes sans écran tactile</translation>
+    </message>
+    <message>
+      <source>Forward knob and button input</source>
+      <translation>Transmettre la molette et les boutons</translation>
+    </message>
+    <message>
+      <source>Forward hardware rotary knob and D-pad keys to Sailplay (for cars without a touchscreen). Reconnect after changing.</source>
+      <translation>Transmettre la molette rotative et le pavé directionnel à Sailplay (pour les véhicules sans écran tactile). Reconnecter après modification.</translation>
+    </message>
+    <message>
+      <source>Reverse vertical direction</source>
+      <translation>Inverser le sens vertical</translation>
+    </message>
+    <message>
+      <source>Invert rotary knob scrolling and up/down direction. Reconnect after changing.</source>
+      <translation>Inverser le défilement de la molette et le sens haut/bas. Reconnecter après modification.</translation>
+    </message>
+    <message>
+      <source>Reverse horizontal direction</source>
+      <translation>Inverser le sens horizontal</translation>
+    </message>
+    <message>
+      <source>Invert left/right direction for knob tilt and D-pad controls. Reconnect after changing.</source>
+      <translation>Inverser le sens gauche/droite de la molette et du pavé directionnel. Reconnecter après modification.</translation>
+    </message>
   </context>
   <context>
     <name>CarUiController</name>

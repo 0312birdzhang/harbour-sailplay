@@ -480,6 +480,41 @@ ApplicationWindow {
                             onKeyboardHeightPercentChanged: keyboardSizeSlider.value = carController.keyboardHeightPercent
                         }
                     }
+
+                    SectionHeader { text: qsTranslate("Sailplay", "Non-touchscreen controls") }
+                    TextSwitch {
+                        objectName: "nonTouchKeyForwardingSwitch"
+                        property bool saveFailed: false
+                        text: qsTranslate("Sailplay", "Forward knob and button input")
+                        description: saveFailed
+                                     ? qsTranslate("Sailplay", "Save failed")
+                                     : qsTranslate("Sailplay", "Forward hardware rotary knob and D-pad keys to Sailplay (for cars without a touchscreen). Reconnect after changing.")
+                        automaticCheck: false
+                        checked: carController.nonTouchKeyForwarding
+                        onClicked: saveFailed = !carController.setNonTouchKeyForwarding(!checked)
+                    }
+                    TextSwitch {
+                        objectName: "nonTouchReverseVerticalSwitch"
+                        property bool saveFailed: false
+                        text: qsTranslate("Sailplay", "Reverse vertical direction")
+                        description: saveFailed
+                                     ? qsTranslate("Sailplay", "Save failed")
+                                     : qsTranslate("Sailplay", "Invert rotary knob scrolling and up/down direction. Reconnect after changing.")
+                        automaticCheck: false
+                        checked: carController.nonTouchReverseVertical
+                        onClicked: saveFailed = !carController.setNonTouchReverseVertical(!checked)
+                    }
+                    TextSwitch {
+                        objectName: "nonTouchReverseHorizontalSwitch"
+                        property bool saveFailed: false
+                        text: qsTranslate("Sailplay", "Reverse horizontal direction")
+                        description: saveFailed
+                                     ? qsTranslate("Sailplay", "Save failed")
+                                     : qsTranslate("Sailplay", "Invert left/right direction for knob tilt and D-pad controls. Reconnect after changing.")
+                        automaticCheck: false
+                        checked: carController.nonTouchReverseHorizontal
+                        onClicked: saveFailed = !carController.setNonTouchReverseHorizontal(!checked)
+                    }
                 }
                 VerticalScrollDecorator {}
             }

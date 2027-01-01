@@ -92,17 +92,26 @@ class MediaKeys:
     # steering-wheel keys as an iAP2 HID component instead.
     def iap_start(self,component,descriptor):
         key='iap:{}'.format(component)
-        try:layout=consumer_layout(bytes(descriptor))
+        raw=bytes(descriptor)
+        try:layout=consumer_layout(raw)
         except (ValueError,IndexError):layout={}
         self.pressed.pop(key,None)
         if layout:self.layouts[key]=layout
         else:self.layouts.pop(key,None)
-        print('Media iAP2 HID component={} mediaKeys={}'.format(component,bool(layout)),flush=True)
+        print('Media iAP2 HID component={} mediaKeys={} descriptor={}'.format(
+            component,bool(layout),raw[:512].hex()),flush=True)
     def iap_stop(self,component):
         key='iap:{}'.format(component)
         self.layouts.pop(key,None);self.pressed.pop(key,None)
     def iap_report(self,component,data):
-        return self.command({'type':'hidSendReport','uuid':'iap:{}'.format(component),'hidReport':bytes(data)})
+        raw=bytes(data)
+        handled=self.command({'type':'hidSendReport','uuid':'iap:{}'.format(component),'hidReport':raw})
+        if not handled:
+            count=getattr(self,'_unhandled_iap_reports',0)
+            if count<200:
+                print('HID iAP2 unhandled report component={} bytes={}'.format(component,raw.hex()),flush=True)
+                self._unhandled_iap_reports=count+1
+        return handled
     def run(self):
         while not self.stop.is_set():
             try:action=self.pending.get(timeout=.1)

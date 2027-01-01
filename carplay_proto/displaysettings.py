@@ -116,3 +116,26 @@ def load_settings(path='/home/defaultuser/.config/sailplay/display.ini', display
         return width, height, min(fps, maximum)
     except (ValueError, configparser.Error):
         return *modes[0], min(30, maximum)
+
+
+def load_non_touch_keys(path='/home/defaultuser/.config/sailplay/display.ini'):
+    """Return True when the user enabled non-touchscreen knob/button forwarding."""
+    config = configparser.ConfigParser()
+    try:
+        config.read(path)
+        return config.getboolean('Input', 'nonTouchKeys', fallback=False)
+    except (ValueError, configparser.Error):
+        return False
+
+
+def load_non_touch_inversion(path='/home/defaultuser/.config/sailplay/display.ini'):
+    """Return (reverse_vertical, reverse_horizontal) flags for knob/D-pad input."""
+    config = configparser.ConfigParser()
+    try:
+        config.read(path)
+        return (
+            config.getboolean('Input', 'reverseVertical', fallback=False),
+            config.getboolean('Input', 'reverseHorizontal', fallback=False),
+        )
+    except (ValueError, configparser.Error):
+        return (False, False)

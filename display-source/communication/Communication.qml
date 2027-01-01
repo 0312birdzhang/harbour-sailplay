@@ -65,6 +65,8 @@ Window {
     }
     Rectangle {
         id: panel
+        focus: true
+        Keys.onPressed: commFocusNav.handleKey(event)
         anchors.fill: parent
         anchors.margins: Math.round(16 * window.height / 720)
         radius: Math.round(22 * window.height / 720)
@@ -292,6 +294,17 @@ Window {
             text: window.notice || browser.error || (renderer.ready
                 ? (!phoneApp && window.smsReply ? communicationState.smsError || "" : "")
                 : qsTranslate("Sailplay", "Connecting"))
+        }
+    }
+    CarUi.FocusNavigator {
+        id: commFocusNav
+        scopeItem: content
+        keyHost: panel
+        palette: window.colors
+        onBackRequested: {
+            if (Qt.inputMethod.visible) { window.dismissKeyboard(); panel.forceActiveFocus(); return }
+            if (window.composing) { window.dismissKeyboard(); window.replyAccount = ""; window.composing = false; panel.forceActiveFocus(); return }
+            if (browser && browser.canGoBack) { browser.goBack(); return }
         }
     }
     }

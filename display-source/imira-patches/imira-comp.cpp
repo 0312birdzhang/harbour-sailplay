@@ -857,6 +857,7 @@ public:
                 if (m_dock)
                     m_dock->setVisible(false);
                 m_shellItem = item;
+                defaultInputDevice()->setKeyboardFocus(surface);
                 QObject::connect(surface, &QWaylandSurface::unmapped,
                                  &m_surfaceCallbacks,
                                  [this]() { m_shellItem = nullptr; });
@@ -1013,6 +1014,7 @@ public:
             }
             m_content.append(ContentWin{item, title, appKey, renderer, true, 0});
             if (m_dashboard) layoutDashboard();
+            else defaultInputDevice()->setKeyboardFocus(surface);
             // Never change a client's output while it is constructing its
             // first scene/GL engine. The first mapped buffer establishes the
             // shell role and initial render target; configure the viewport
@@ -1289,6 +1291,11 @@ public:
         }
     }
 
+    QWaylandSurface *shellSurface() const
+    {
+        return m_shellItem ? m_shellItem->surface() : nullptr;
+    }
+
     void pollCarlifeCmd()
     {
         // A sandboxed client can map before its supervisor publishes the
@@ -1340,6 +1347,8 @@ public:
                 m_dashboardMap = keys[0] == "-" ? QString() : QString::fromLatin1(keys[0]);
                 m_dashboardMusic = keys[1] == "-" ? QString() : QString::fromLatin1(keys[1]);
                 layoutDashboard();
+                if (m_shellItem)
+                    defaultInputDevice()->setKeyboardFocus(m_shellItem->surface());
             } else if (t == "H" || t.startsWith("H ")) {
                 m_dashboard = false;
                 m_dashboardMap.clear(); m_dashboardMusic.clear();
@@ -1356,6 +1365,8 @@ public:
                         m_content[i].item->setVisible(false);
                     }
                 }
+                if (m_shellItem)
+                    defaultInputDevice()->setKeyboardFocus(m_shellItem->surface());
             } else if (t == "S" || t.startsWith("S ")) {
                 // Restore exactly one hidden app. Find the target first; if
                 // it no longer exists, preserve the current visible window.
@@ -1407,6 +1418,7 @@ public:
                     m_content[target].item->parentItem()->setVisible(true);
                     m_content[target].item->setVisible(true);
                     m_content[target].item->setZ(m_nextContentZ++);
+                    defaultInputDevice()->setKeyboardFocus(m_content[target].item->surface());
                 } else {
                     fprintf(stderr, "imira-comp: restore miss want='%s'\n",
                             qPrintable(want));
@@ -1699,7 +1711,7 @@ private:
                     if (down<0 || down>1 || (key!=KEY_BACK && key!=KEY_UP
                             && key!=KEY_DOWN && key!=KEY_LEFT && key!=KEY_RIGHT
                             && key!=KEY_ENTER && key!=KEY_TAB && key!=KEY_SPACE
-                            && key!=KEY_BACKSPACE)) continue;
+                            && key!=KEY_BACKSPACE && key!=KEY_HOMEPAGE)) continue;
                     input_event ev={};ev.type=EV_KEY;ev.code=key;ev.value=down;
                     keyEvent(ev);
                     continue;
@@ -1956,6 +1968,10 @@ private:
             return;
         }
         QWaylandInputDevice *seat = m_comp->defaultInputDevice();
+        if (ev.code == KEY_HOMEPAGE || !seat->keyboardFocus()) {
+            if (QWaylandSurface *shell = m_comp->shellSurface())
+                seat->setKeyboardFocus(shell);
+        }
         // The API wants X-style keycodes (evdev + 8): without the offset,
         // pressing 'l' typed 'a' — exactly eight keys off.
         if (ev.value)

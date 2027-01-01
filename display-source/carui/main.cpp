@@ -772,6 +772,9 @@ class CarUiController : public QObject
     Q_PROPERTY(int maximumFps READ maximumFps NOTIFY projectionSettingsChanged)
     Q_PROPERTY(QVariantMap safeAreaInsets READ safeAreaInsets NOTIFY projectionSettingsChanged)
     Q_PROPERTY(int keyboardHeightPercent READ keyboardHeightPercent NOTIFY keyboardHeightPercentChanged)
+    Q_PROPERTY(bool nonTouchKeyForwarding READ nonTouchKeyForwarding NOTIFY nonTouchKeyForwardingChanged)
+    Q_PROPERTY(bool nonTouchReverseVertical READ nonTouchReverseVertical NOTIFY nonTouchKeyForwardingChanged)
+    Q_PROPERTY(bool nonTouchReverseHorizontal READ nonTouchReverseHorizontal NOTIFY nonTouchKeyForwardingChanged)
     Q_PROPERTY(int projectionProtocolIndex READ projectionProtocolIndex NOTIFY projectionProtocolChanged)
     Q_PROPERTY(QString activeProjectionProtocol READ activeProjectionProtocol NOTIFY projectionProtocolChanged)
     Q_PROPERTY(QString projectionConnectionState READ projectionConnectionState NOTIFY projectionProtocolChanged)
@@ -1655,6 +1658,46 @@ public:
         QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
         emit keyboardHeightPercentChanged();
     }
+    bool nonTouchKeyForwarding() const {
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);
+        return settings.value(QStringLiteral("Input/nonTouchKeys"), false).toBool();
+    }
+    bool nonTouchReverseVertical() const {
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);
+        return settings.value(QStringLiteral("Input/reverseVertical"), false).toBool();
+    }
+    bool nonTouchReverseHorizontal() const {
+        QSettings settings(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);
+        return settings.value(QStringLiteral("Input/reverseHorizontal"), false).toBool();
+    }
+    bool saveInputFlag(const QString &key, bool enabled) {
+        QDir().mkpath(QDir::homePath() + QStringLiteral("/.config/sailplay"));
+        const QString path = QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini");
+        QSettings settings(path, QSettings::IniFormat);
+        const QVariant previous = settings.value(key);
+        settings.setValue(key, enabled);
+        settings.sync();
+        if (settings.status() != QSettings::NoError) {
+            if (previous.isValid()) settings.setValue(key, previous); else settings.remove(key);
+            emit nonTouchKeyForwardingChanged();
+            return false;
+        }
+        QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        emit nonTouchKeyForwardingChanged();
+        return true;
+    }
+    Q_INVOKABLE bool setNonTouchKeyForwarding(bool enabled) {
+        if (enabled == nonTouchKeyForwarding()) return true;
+        return saveInputFlag(QStringLiteral("Input/nonTouchKeys"), enabled);
+    }
+    Q_INVOKABLE bool setNonTouchReverseVertical(bool enabled) {
+        if (enabled == nonTouchReverseVertical()) return true;
+        return saveInputFlag(QStringLiteral("Input/reverseVertical"), enabled);
+    }
+    Q_INVOKABLE bool setNonTouchReverseHorizontal(bool enabled) {
+        if (enabled == nonTouchReverseHorizontal()) return true;
+        return saveInputFlag(QStringLiteral("Input/reverseHorizontal"), enabled);
+    }
     Q_INVOKABLE void setProjectionSettings(int index, int fps) {
         if (index < 0 || index > 2 || fps < 1 || fps > 60) return;
         QDir().mkpath(QDir::homePath() + QStringLiteral("/.config/sailplay"));
@@ -2265,6 +2308,7 @@ signals:
     void artworkAvailable(const QString &key, const QUrl &localUrl);
     void projectionSettingsChanged();
     void keyboardHeightPercentChanged();
+    void nonTouchKeyForwardingChanged();
     void projectionProtocolChanged();
     void connectionSettingsOpenFailed();
     void tilesChanged();

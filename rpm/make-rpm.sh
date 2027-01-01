@@ -39,6 +39,7 @@ cp "$REPO/display-source/carui/SystemMediaLibrary.qml" "$STAGE/display-source/ca
 cp "$REPO/display-source/carui/PlayerQueue.qml" "$REPO/display-source/carui/SystemMediaQueueBridge.qml" "$STAGE/display-source/carui/"
 cp "$REPO/display-source/carui/LyricsPanel.qml" "$STAGE/display-source/carui/"
 cp "$REPO/display-source/carui/IncomingCallBanner.qml" "$STAGE/display-source/carui/"
+cp "$REPO/display-source/carui/FocusNavigator.qml" "$STAGE/display-source/carui/"
 cp "$REPO/display-source/carui/CarSettingsPanel.qml" "$STAGE/display-source/carui/"
 cp "$REPO/display-source/carui/AboutPage.qml" "$STAGE/display-source/carui/"
 cp "$REPO/display-source/carui/UpdatePage.qml" "$STAGE/display-source/carui/"
