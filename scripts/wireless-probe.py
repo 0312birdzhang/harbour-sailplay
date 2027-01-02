@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import logging
 import os
+import signal
 import socket
 import sys
 import threading
