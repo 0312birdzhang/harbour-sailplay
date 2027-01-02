@@ -446,7 +446,7 @@ class TelephonyAudioStream:
                     tx_peak = max(tx_peak, max(map(abs, samples), default=0))
                 else:
                     pcm = silence
-                packet = self.cipher.seal_pcm(pcm)
+                packet = self.cipher.seal_pcm(pcm, channels=self.fmt['ch'])
                 try:
                     self.sock.sendto(packet, self.peer_addr)
                     consecutive_timeouts = 0
@@ -517,7 +517,12 @@ class TelephonyAudioStream:
                         self.rx_peak = peak
                     if stdin_fd is not None:
                         try:
-                            os.write(stdin_fd, pcm_le)
+                            view = memoryview(pcm_le)
+                            while view:
+                                written = os.write(stdin_fd, view)
+                                if written <= 0:
+                                    raise OSError('short write to telephony bridge')
+                                view = view[written:]
                         except OSError:
                             stdin_fd = None
         except Exception as error:
@@ -683,6 +688,9 @@ class TelephonyCallRouter:
             self._resume_media()
 
     def _resume_media(self):
+        if self.stop.is_set():
+            self.media_suspended = False
+            return
         if self.media_audio is not None and self.media_suspended:
             try:
                 self.media_audio.reopen(self.client, self.client.sock.sock.getpeername())

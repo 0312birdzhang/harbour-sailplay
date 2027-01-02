@@ -417,13 +417,31 @@ def main():
                 # Public /info does not establish encrypted media keys.
                 if status in (200, 401, 455):
                     from carplay_proto.airplaypair import pair_setup, pair_verify
+                    import stat
                     identity_path = '/tmp/sailplay-airplay-identity.json'
+                    identity = None
                     try:
-                        with open(identity_path) as identity_file:
-                            identity = json.load(identity_file)
-                    except FileNotFoundError:
+                        id_fd = os.open(identity_path, os.O_RDONLY | os.O_NOFOLLOW)
+                        try:
+                            st = os.fstat(id_fd)
+                            if stat.S_ISREG(st.st_mode) and st.st_uid == os.geteuid():
+                                with os.fdopen(id_fd, 'r') as identity_file:
+                                    id_fd = -1
+                                    identity = json.load(identity_file)
+                            else:
+                                print('Ignoring untrusted AirPlay identity file', flush=True)
+                        finally:
+                            if id_fd >= 0:
+                                os.close(id_fd)
+                    except (FileNotFoundError, OSError, ValueError):
+                        identity = None
+                    if identity is None:
                         import uuid
                         identity = {'id':str(uuid.uuid4()), 'private_key':os.urandom(32).hex()}
+                        try:
+                            os.unlink(identity_path)
+                        except OSError:
+                            pass
                         descriptor = os.open(identity_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
                         with os.fdopen(descriptor, 'w') as identity_file:
                             json.dump(identity, identity_file)
@@ -525,7 +543,15 @@ def main():
                         declaredDisplay=declared_display,
                     )
                     if collection_enabled():
-                        descriptor = os.open('/tmp/sailplay-hu-info.plist', os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+                        import stat
+                        hu_info_path = '/tmp/sailplay-hu-info.plist'
+                        try:
+                            st = os.lstat(hu_info_path)
+                            if not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid():
+                                os.unlink(hu_info_path)
+                        except FileNotFoundError:
+                            pass
+                        descriptor = os.open(hu_info_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
                         os.fchmod(descriptor, 0o600)
                         with os.fdopen(descriptor, 'wb') as saved_info:
                             saved_info.write(plistlib.dumps(info,fmt=plistlib.FMT_BINARY))

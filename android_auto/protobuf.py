@@ -98,16 +98,18 @@ class Message:
         result = []
         for kind, value in self.fields.get(number, []):
             if kind == 0:
+                if len(result) >= MAX_FIELDS:
+                    raise ValueError('protobuf integer list exceeds limit')
                 result.append(value)
             elif kind == 2:
                 offset = 0
                 while offset < len(value):
+                    if len(result) >= MAX_FIELDS:
+                        raise ValueError('protobuf integer list exceeds limit')
                     item, offset = read_varint(value, offset)
                     result.append(item)
             else:
                 raise ValueError('protobuf integer list has wrong wire type')
-            if len(result) > MAX_FIELDS:
-                raise ValueError('protobuf integer list exceeds limit')
         return result
 
     def blobs(self, number):

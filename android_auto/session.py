@@ -335,9 +335,12 @@ class Session:
 
     def close(self):
         self.running = False
-        if self.navigation is not None:
-            self.navigation.close(self.transport)
         errors = []
+        if self.navigation is not None:
+            try:
+                self.navigation.close(self.transport)
+            except Exception as error:
+                errors.append(error)
         for owned in list(self.media.values()) + [self.input, self.media_keys, self.commands, self.transport, self.vehicle_theme]:
             if owned is None:
                 continue

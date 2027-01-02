@@ -785,7 +785,9 @@ public:
     {
         QSettings caps(QStringLiteral("/run/sailplay-display.ini"), QSettings::IniFormat);
         QSettings user(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);
+        QSettings proj(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
         caps.sync();
+        proj.sync();
         const int nativeW = caps.value(QStringLiteral("Display/width"), 0).toInt();
         const int nativeH = caps.value(QStringLiteral("Display/height"), 0).toInt();
         const int physW = qMax(0, caps.value(QStringLiteral("Display/widthPhysical"), 0).toInt());
@@ -798,6 +800,12 @@ public:
         const double sy = nativeH > 0 ? double(m_height) / double(nativeH) : 1.0;
         m_uiScale = computeUiScale(m_width, m_height, physW, physH);
         kDockW = qRound(140.0 * m_uiScale);
+        const int kBottomDockH = qRound(112.0 * m_uiScale);
+        const bool bottomDock = m_height > m_width;
+        const QString drivingSide = proj.value(QStringLiteral("Projection/drivingSide"), QStringLiteral("left")).toString();
+        const bool rightDock = !bottomDock && drivingSide == QLatin1String("right");
+        const double splitRatio = qBound(0.35, proj.value(QStringLiteral("Projection/dashboardSplitRatio"), 0.65).toDouble(), 0.78);
+        const bool mapOnRight = proj.value(QStringLiteral("Projection/dashboardMapOnRight"), false).toBool();
         const int left = qRound(pick(QStringLiteral("Display/safeLeft")) * sx);
         const int top = qRound(pick(QStringLiteral("Display/safeTop")) * sy);
         const int right = qRound(pick(QStringLiteral("Display/safeRight")) * sx);
@@ -810,16 +818,24 @@ public:
         } else {
             m_safeLeft = m_safeTop = m_safeRight = m_safeBottom = 0;
         }
-        m_contentW = m_width - m_safeLeft - m_safeRight - kDockW;
-        m_contentH = m_height - m_safeTop - m_safeBottom;
-        const QPointF position(m_safeLeft + kDockW, m_safeTop);
+        const int safeW = m_width - m_safeLeft - m_safeRight;
+        const int safeH = m_height - m_safeTop - m_safeBottom;
+        m_contentW = bottomDock ? safeW : qMax(180, safeW - kDockW);
+        m_contentH = bottomDock ? qMax(180, safeH - kBottomDockH) : safeH;
+        const QPointF position((!bottomDock && !rightDock) ? (m_safeLeft + kDockW) : m_safeLeft, m_safeTop);
+        const bool splitChanged = qAbs(m_dashboardSplitRatio - splitRatio) > 0.0005
+            || m_dashboardMapOnRight != mapOnRight;
+        m_dashboardSplitRatio = splitRatio;
+        m_dashboardMapOnRight = mapOnRight;
         if (m_contentRoot->position() == position
-                && m_contentRoot->width() == m_contentW && m_contentRoot->height() == m_contentH) return;
+                && m_contentRoot->width() == m_contentW && m_contentRoot->height() == m_contentH
+                && !splitChanged) return;
         m_contentRoot->setPosition(position);
         m_contentRoot->setSize(QSizeF(m_contentW, m_contentH));
         layoutDashboard();
-        fprintf(stderr, "imira-comp: safe area insets L=%d T=%d R=%d B=%d content=%dx%d\n",
-                m_safeLeft, m_safeTop, m_safeRight, m_safeBottom, m_contentW, m_contentH);
+        fprintf(stderr, "imira-comp: safe area insets L=%d T=%d R=%d B=%d content=%dx%d pos=%.0f,%.0f split=%.2f right=%d\n",
+                m_safeLeft, m_safeTop, m_safeRight, m_safeBottom, m_contentW, m_contentH,
+                position.x(), position.y(), m_dashboardSplitRatio, m_dashboardMapOnRight ? 1 : 0);
     }
 
     void surfaceCreated(QWaylandSurface *surface) override
@@ -957,11 +973,16 @@ public:
             auto fitBackdrop = [backdrop, viewport]() { backdrop->setSize(QSizeF(viewport->width(), viewport->height())); };
             QObject::connect(viewport, &QQuickItem::widthChanged, backdrop, fitBackdrop);
             QObject::connect(viewport, &QQuickItem::heightChanged, backdrop, fitBackdrop);
-            auto syncBackdropVisible = [backdrop, item, surface]() {
-                const QString t = surface ? surface->title() : QString();
+            QPointer<QQuickItem> safeBackdrop(backdrop);
+            QPointer<QWaylandSurfaceItem> safeItem(item);
+            QPointer<QWaylandSurface> safeSurface(surface);
+            auto syncBackdropVisible = [safeBackdrop, safeItem, safeSurface]() {
+                if (!safeBackdrop || !safeItem)
+                    return;
+                const QString t = safeSurface ? safeSurface->title() : QString();
                 const bool transparentShellApp = t == QLatin1String("Sailplay Phone")
                     || t == QLatin1String("Sailplay Messages");
-                backdrop->setVisible(item->isVisible() && !transparentShellApp);
+                safeBackdrop->setVisible(safeItem->isVisible() && !transparentShellApp);
             };
             syncBackdropVisible();
             // Hidden apps keep their viewport; never cover the car shell.
@@ -1078,7 +1099,7 @@ public:
     // content windows to the right of carui's own dock (kDockW). Hit-test
     // and command handling live here; see pointerEvent() and pollCarlifeCmd().
     struct ContentWin {
-        QWaylandSurfaceItem *item;
+        QPointer<QWaylandSurfaceItem> item;
         QString title;
         QString appKey;
         bool renderer;
@@ -1089,6 +1110,8 @@ public:
     static QString clientAppKey(QWaylandSurface *surface, bool *renderer = nullptr)
     {
         if (renderer) *renderer = false;
+        if (!surface || !surface->client())
+            return QString();
         const qint64 pid = surface->client()->processId();
         QString key;
         QFile f(QStringLiteral("/proc/%1/environ").arg(pid));
@@ -1197,7 +1220,9 @@ public:
         if (!surface->property("sailplayViewportReady").toBool()) return;
         if (surface->property("sailplayMapBootstrap").toBool()
                 && size != QSize(m_contentW, m_contentH)) return;
+        if (!surface) return;
         QWaylandClient *client = surface->client();
+        if (!client || !client->client()) return;
         if (client->property("sailplayViewportSize").toSize() != size) {
             struct Update { QWaylandOutput *output; QSize size; int sent; } update{primaryOutput(), size, 0};
             wl_client_for_each_resource(client->client(), [](wl_resource *resource, void *opaque) -> wl_iterator_result {
@@ -1234,6 +1259,8 @@ public:
 
     void syncContent(QWaylandSurfaceItem *item)
     {
+        if (!item || !item->surface() || !item->parentItem())
+            return;
         const QSize s = item->surface()->size();
         const QSize requested = item->surface()->property("sailplayRequestedSize").toSize();
         if (!item->surface()->property("sailplayMapBootstrap").toBool()
@@ -1261,8 +1288,10 @@ public:
         const qreal scale = m_uiScale;
         const qreal gap = 16 * scale;
         const qreal top = 16.0 * ah / 720.0;
-        const qreal mapWidth = (aw - 3 * gap) * 0.65;
+        const qreal mapWidth = (aw - 3 * gap) * m_dashboardSplitRatio;
+        const qreal musicWidth = aw - mapWidth - 3 * gap;
         for (ContentWin &c : m_content) {
+            if (!c.item || !c.item->surface() || !c.item->parentItem()) continue;
             if (!m_dashboard && !c.visible) continue;
             const bool map = !m_dashboardMap.isEmpty() && c.appKey == m_dashboardMap;
             const bool music = !m_dashboardMusic.isEmpty() && c.appKey == m_dashboardMusic;
@@ -1272,10 +1301,12 @@ public:
                 continue; // Hidden apps must not be resized to the music card.
             }
             QQuickItem *viewport = c.item->parentItem();
+            const qreal mapX = m_dashboardMapOnRight ? (musicWidth + 2 * gap) : 0;
+            const qreal musicX = m_dashboardMapOnRight ? gap : (mapWidth + 2 * gap);
             viewport->setPosition(m_dashboard
-                ? QPointF(map ? 0 : mapWidth + 2 * gap, top) : QPointF(0, 0));
+                ? QPointF(map ? mapX : musicX, top) : QPointF(0, 0));
             viewport->setSize(m_dashboard
-                ? QSizeF(map ? mapWidth + 16 * scale : aw - mapWidth - 3 * gap, ah - 2 * top)
+                ? QSizeF(map ? mapWidth + 16 * scale : musicWidth, ah - 2 * top)
                 : QSizeF(aw, ah));
             if (m_dashboard) {
                 c.visible = map || music;
@@ -1298,10 +1329,12 @@ public:
 
     void pollCarlifeCmd()
     {
+        loadSafeArea();
         // A sandboxed client can map before its supervisor publishes the
         // PID/start-time marker. Resolve that identity before app switching.
         bool identityChanged = false;
         for (ContentWin &content : m_content) {
+            if (!content.item || !content.item->surface()) continue;
             if (!content.appKey.isEmpty() && content.renderer) continue;
             bool renderer = false;
             const QString key = clientAppKey(content.item->surface(), &renderer);
@@ -1312,8 +1345,9 @@ public:
             if (renderer && key == content.appKey && !content.renderer) {
                 content.renderer = true;
                 identityChanged = true;
+                QWaylandClient *client = content.item->surface()->client();
                 fprintf(stderr, "imira-comp: renderer identity pid=%lld key='%s'\n",
-                    (long long)content.item->surface()->client()->processId(), qPrintable(content.appKey));
+                    client ? (long long)client->processId() : -1LL, qPrintable(content.appKey));
             }
         }
         if (identityChanged && m_dashboard) layoutDashboard();
@@ -1593,7 +1627,9 @@ private:
     double m_uiScale = 1.0;
     int m_safeLeft = 0, m_safeTop = 0, m_safeRight = 0, m_safeBottom = 0;
     int m_contentW = 0, m_contentH = 0;
-    QWaylandSurfaceItem *m_shellItem = nullptr;
+    double m_dashboardSplitRatio = 0.65;
+    bool m_dashboardMapOnRight = false;
+    QPointer<QWaylandSurfaceItem> m_shellItem;
     QQuickItem *m_contentRoot = nullptr;
     QVector<ContentWin> m_content;
     QList<QPointer<QWaylandSurfaceItem> > m_inputPanels;
@@ -2024,7 +2060,7 @@ int main(int argc, char *argv[])
     // --- shared-memory frame buffer -------------------------------------
     const size_t frameBytes = (size_t)width * height * 4;
     shm_unlink(kShmName);
-    int fd = shm_open(kShmName, O_CREAT | O_RDWR, 0644);
+    int fd = shm_open(kShmName, O_CREAT | O_RDWR, 0600);
     if (fd < 0 || ftruncate(fd, sizeof(ShmHeader) + frameBytes) < 0) {
         if (fd >= 0) close(fd);
         fprintf(stderr, "imira-comp: shm setup failed\n");

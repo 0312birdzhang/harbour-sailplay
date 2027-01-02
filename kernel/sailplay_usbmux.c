@@ -10,11 +10,13 @@
 #include <linux/device.h>
 #include <linux/idr.h>
 #include <linux/init.h>
+#include <linux/kref.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/poll.h>
 #include <linux/slab.h>
 #include <linux/types.h>
+#include <linux/uaccess.h>
 #include <linux/usb/composite.h>
 #include <linux/usb/gadget.h>
 #include <linux/wait.h>
@@ -34,6 +36,7 @@
 struct sailplay_mux {
 	struct usb_function_instance inst;
 	struct usb_function func;
+	struct kref ref;
 
 	int minor;
 
@@ -43,13 +46,19 @@ struct sailplay_mux {
 
 	struct usb_ep *in_ep;
 	struct usb_ep *out_ep;
+	bool eps_enabled;
 
 	struct usb_request *in_req;
 	struct usb_request *out_req;
+	unsigned int rx_len;
+	bool rx_ready;
+	bool tx_busy;
 
 	u8 *in_buf;
 	u8 *out_buf;
 
+	struct mutex read_mutex;
+	struct mutex write_mutex;
 	spinlock_t in_lock;
 	spinlock_t out_lock;
 	wait_queue_head_t in_wait;
@@ -83,58 +92,49 @@ static struct sailplay_mux *to_mux_inst(struct usb_function_instance *inst)
 	return container_of(inst, struct sailplay_mux, inst);
 }
 
+static void sailplay_mux_release(struct kref *ref)
+{
+	struct sailplay_mux *mux = container_of(ref, struct sailplay_mux, ref);
+
+	kfree(mux->in_buf);
+	kfree(mux->out_buf);
+	kfree(mux);
+}
+
 static void sailplay_complete(struct usb_ep *ep, struct usb_request *req)
 {
 	struct sailplay_mux *mux = req->context;
+	unsigned long flags;
 
-	if (ep == mux->in_ep) {
-		spin_lock(&mux->in_lock);
-		mux->in_req = NULL;
-		spin_unlock(&mux->in_lock);
-		wake_up_all(&mux->in_wait);
-	} else {
-		spin_lock(&mux->out_lock);
+	if (ep == mux->out_ep) {
+		/* Host -> device (OUT): completed data ready for userspace read() */
+		spin_lock_irqsave(&mux->out_lock, flags);
 		mux->out_req = NULL;
-		spin_unlock(&mux->out_lock);
+		if (req->status == 0) {
+			mux->rx_len = min_t(unsigned int, req->actual, SAILPLAY_BUF_SIZE);
+			mux->rx_ready = true;
+		}
+		spin_unlock_irqrestore(&mux->out_lock, flags);
+		usb_ep_free_request(ep, req);
 		wake_up_all(&mux->out_wait);
+	} else {
+		/* Device -> host (IN): userspace write() transfer finished */
+		spin_lock_irqsave(&mux->in_lock, flags);
+		mux->in_req = NULL;
+		mux->tx_busy = false;
+		spin_unlock_irqrestore(&mux->in_lock, flags);
+		usb_ep_free_request(ep, req);
+		wake_up_all(&mux->in_wait);
 	}
-}
-
-static int sailplay_queue_in(struct sailplay_mux *mux, u32 len)
-{
-	struct usb_request *req;
-	int rc;
-
-	if (!mux->in_ep)
-		return -ENODEV;
-
-	req = usb_ep_alloc_request(mux->in_ep, GFP_ATOMIC);
-	if (!req)
-		return -ENOMEM;
-
-	req->buf = mux->in_buf;
-	req->length = min_t(u32, len, SAILPLAY_BUF_SIZE);
-	req->context = mux;
-	req->complete = sailplay_complete;
-
-	rc = usb_ep_queue(mux->in_ep, req, GFP_ATOMIC);
-	if (rc) {
-		usb_ep_free_request(mux->in_ep, req);
-		return rc;
-	}
-
-	spin_lock(&mux->in_lock);
-	mux->in_req = req;
-	spin_unlock(&mux->in_lock);
-	return 0;
 }
 
 static int sailplay_queue_out(struct sailplay_mux *mux)
 {
 	struct usb_request *req;
+	unsigned long flags;
 	int rc;
 
-	if (!mux->out_ep)
+	if (!mux->out_ep || !mux->eps_enabled)
 		return -ENODEV;
 
 	req = usb_ep_alloc_request(mux->out_ep, GFP_ATOMIC);
@@ -146,35 +146,48 @@ static int sailplay_queue_out(struct sailplay_mux *mux)
 	req->context = mux;
 	req->complete = sailplay_complete;
 
+	spin_lock_irqsave(&mux->out_lock, flags);
+	if (!mux->eps_enabled || mux->out_req) {
+		spin_unlock_irqrestore(&mux->out_lock, flags);
+		usb_ep_free_request(mux->out_ep, req);
+		return mux->eps_enabled ? -EBUSY : -ENODEV;
+	}
+	mux->out_req = req;
+	spin_unlock_irqrestore(&mux->out_lock, flags);
+
 	rc = usb_ep_queue(mux->out_ep, req, GFP_ATOMIC);
 	if (rc) {
+		spin_lock_irqsave(&mux->out_lock, flags);
+		if (mux->out_req == req)
+			mux->out_req = NULL;
+		spin_unlock_irqrestore(&mux->out_lock, flags);
 		usb_ep_free_request(mux->out_ep, req);
 		return rc;
 	}
 
-	spin_lock(&mux->out_lock);
-	mux->out_req = req;
-	spin_unlock(&mux->out_lock);
 	return 0;
 }
 
 static void sailplay_disable_eps(struct sailplay_mux *mux)
 {
-	if (mux->in_ep) {
-		spin_lock(&mux->in_lock);
-		mux->in_req = NULL;
-		spin_unlock(&mux->in_lock);
-		usb_ep_disable(mux->in_ep);
-		mux->in_ep = NULL;
-	}
+	unsigned long flags;
 
-	if (mux->out_ep) {
-		spin_lock(&mux->out_lock);
-		mux->out_req = NULL;
-		spin_unlock(&mux->out_lock);
+	if (!mux->eps_enabled)
+		return;
+
+	spin_lock_irqsave(&mux->in_lock, flags);
+	spin_lock(&mux->out_lock);
+	mux->eps_enabled = false;
+	mux->rx_ready = false;
+	mux->rx_len = 0;
+	mux->tx_busy = false;
+	spin_unlock(&mux->out_lock);
+	spin_unlock_irqrestore(&mux->in_lock, flags);
+
+	if (mux->in_ep)
+		usb_ep_disable(mux->in_ep);
+	if (mux->out_ep)
 		usb_ep_disable(mux->out_ep);
-		mux->out_ep = NULL;
-	}
 
 	wake_up_all(&mux->in_wait);
 	wake_up_all(&mux->out_wait);
@@ -191,47 +204,37 @@ static int sailplay_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 
 	sailplay_disable_eps(mux);
 
+	if (!mux->in_ep || !mux->out_ep)
+		return -ENODEV;
+
 	rc = config_ep_by_speed(cdev->gadget, f, mux->in_ep);
 	if (rc)
 		return rc;
 	rc = usb_ep_enable(mux->in_ep);
-	if (rc) {
-		mux->in_ep = NULL;
+	if (rc)
 		return rc;
-	}
 	mux->in_ep->driver_data = mux;
 
 	rc = config_ep_by_speed(cdev->gadget, f, mux->out_ep);
 	if (rc) {
 		usb_ep_disable(mux->in_ep);
-		mux->in_ep = NULL;
 		return rc;
 	}
 	rc = usb_ep_enable(mux->out_ep);
 	if (rc) {
 		usb_ep_disable(mux->in_ep);
-		mux->in_ep = NULL;
-		mux->out_ep = NULL;
 		return rc;
 	}
 	mux->out_ep->driver_data = mux;
+	mux->eps_enabled = true;
 
 	rc = sailplay_queue_out(mux);
-	if (rc)
-		goto fail_out;
-
-	rc = sailplay_queue_in(mux, SAILPLAY_BUF_SIZE);
-	if (rc)
-		goto fail_out;
+	if (rc) {
+		sailplay_disable_eps(mux);
+		return rc;
+	}
 
 	return 0;
-
-fail_out:
-	usb_ep_disable(mux->out_ep);
-	mux->out_ep = NULL;
-	usb_ep_disable(mux->in_ep);
-	mux->in_ep = NULL;
-	return rc;
 }
 
 static void sailplay_disable(struct usb_function *f)
@@ -289,74 +292,96 @@ static void sailplay_free_func(struct usb_function *f)
 {
 	struct sailplay_mux *mux = to_mux(f);
 
-	device_destroy(sailplay_class, mux->dev);
-	cdev_del(&mux->cdev);
-	idr_remove(&sailplay_idr, mux->minor);
-	kfree(mux->in_buf);
-	kfree(mux->out_buf);
+	sailplay_disable_eps(mux);
 }
 
 static void sailplay_free_inst_cfg(struct config_item *item)
 {
-	kfree(container_of(to_config_group(item), struct sailplay_mux, inst.group));
+	struct sailplay_mux *mux = container_of(to_config_group(item),
+						struct sailplay_mux, inst.group);
+
+	usb_put_function_instance(&mux->inst);
 }
 
 static void sailplay_free_inst(struct usb_function_instance *inst)
 {
-	kfree(to_mux_inst(inst));
+	struct sailplay_mux *mux = to_mux_inst(inst);
+
+	sailplay_disable_eps(mux);
+	if (mux->dev_node) {
+		device_destroy(sailplay_class, mux->dev);
+		mux->dev_node = NULL;
+	}
+	cdev_del(&mux->cdev);
+	mutex_lock(&sailplay_idr_lock);
+	idr_remove(&sailplay_idr, mux->minor);
+	mutex_unlock(&sailplay_idr_lock);
+	kref_put(&mux->ref, sailplay_mux_release);
 }
 
 static int sailplay_open(struct inode *inode, struct file *file)
 {
 	struct sailplay_mux *mux = container_of(inode->i_cdev, struct sailplay_mux, cdev);
 
+	kref_get(&mux->ref);
 	file->private_data = mux;
 	return 0;
 }
 
 static int sailplay_release(struct inode *inode, struct file *file)
 {
+	struct sailplay_mux *mux = file->private_data;
+
 	file->private_data = NULL;
+	if (mux)
+		kref_put(&mux->ref, sailplay_mux_release);
 	return 0;
 }
 
 static ssize_t sailplay_read(struct file *file, char __user *ubuf, size_t count, loff_t *off)
 {
 	struct sailplay_mux *mux = file->private_data;
-	struct usb_request *req;
 	unsigned long flags;
 	unsigned int len;
 	ssize_t rc;
 
 	if (count > SAILPLAY_BUF_SIZE)
 		count = SAILPLAY_BUF_SIZE;
+	if (!count)
+		return 0;
 
-	spin_lock_irqsave(&mux->in_lock, flags);
-	if (!mux->in_req) {
-		spin_unlock_irqrestore(&mux->in_lock, flags);
-		if (file->f_flags & O_NONBLOCK)
-			return -EAGAIN;
-		if (wait_event_interruptible(mux->in_wait, mux->in_req || !mux->in_ep))
-			return -ERESTARTSYS;
-		spin_lock_irqsave(&mux->in_lock, flags);
-		if (!mux->in_req) {
-			spin_unlock_irqrestore(&mux->in_lock, flags);
-			if (file->f_flags & O_NONBLOCK)
-				return -EAGAIN;
-			return 0;
+	if (mutex_lock_interruptible(&mux->read_mutex))
+		return -ERESTARTSYS;
+
+	spin_lock_irqsave(&mux->out_lock, flags);
+	while (!mux->rx_ready) {
+		bool enabled = mux->eps_enabled;
+		spin_unlock_irqrestore(&mux->out_lock, flags);
+		if (!enabled) {
+			mutex_unlock(&mux->read_mutex);
+			return -ENODEV;
 		}
+		if (file->f_flags & O_NONBLOCK) {
+			mutex_unlock(&mux->read_mutex);
+			return -EAGAIN;
+		}
+		if (wait_event_interruptible(mux->out_wait, mux->rx_ready || !mux->eps_enabled)) {
+			mutex_unlock(&mux->read_mutex);
+			return -ERESTARTSYS;
+		}
+		spin_lock_irqsave(&mux->out_lock, flags);
 	}
 
-	req = mux->in_req;
-	len = min_t(unsigned int, count, req->actual);
-	spin_unlock_irqrestore(&mux->in_lock, flags);
+	len = min_t(unsigned int, count, mux->rx_len);
+	mux->rx_ready = false;
+	mux->rx_len = 0;
+	spin_unlock_irqrestore(&mux->out_lock, flags);
 
-	rc = copy_to_user(ubuf, mux->in_buf, len) ? -EFAULT : len;
-	if (rc < 0)
-		return rc;
+	rc = copy_to_user(ubuf, mux->out_buf, len) ? -EFAULT : (ssize_t)len;
+	if (mux->eps_enabled)
+		sailplay_queue_out(mux);
 
-	if (sailplay_queue_in(mux, SAILPLAY_BUF_SIZE) < 0)
-		return 0;
+	mutex_unlock(&mux->read_mutex);
 	return rc;
 }
 
@@ -373,49 +398,82 @@ static ssize_t sailplay_write(struct file *file, const char __user *ubuf, size_t
 	if (!count)
 		return 0;
 
-	spin_lock_irqsave(&mux->out_lock, flags);
-	if (mux->out_req) {
-		spin_unlock_irqrestore(&mux->out_lock, flags);
-		if (file->f_flags & O_NONBLOCK)
-			return -EAGAIN;
-		if (wait_event_interruptible(mux->out_wait, !mux->out_req || !mux->out_ep))
-			return -ERESTARTSYS;
-		spin_lock_irqsave(&mux->out_lock, flags);
-		if (mux->out_req) {
-			spin_unlock_irqrestore(&mux->out_lock, flags);
-			if (file->f_flags & O_NONBLOCK)
-				return -EAGAIN;
-			return 0;
+	if (mutex_lock_interruptible(&mux->write_mutex))
+		return -ERESTARTSYS;
+
+	spin_lock_irqsave(&mux->in_lock, flags);
+	while (mux->tx_busy) {
+		bool enabled = mux->eps_enabled;
+		spin_unlock_irqrestore(&mux->in_lock, flags);
+		if (!enabled) {
+			mutex_unlock(&mux->write_mutex);
+			return -ENODEV;
 		}
+		if (file->f_flags & O_NONBLOCK) {
+			mutex_unlock(&mux->write_mutex);
+			return -EAGAIN;
+		}
+		if (wait_event_interruptible(mux->in_wait, !mux->tx_busy || !mux->eps_enabled)) {
+			mutex_unlock(&mux->write_mutex);
+			return -ERESTARTSYS;
+		}
+		spin_lock_irqsave(&mux->in_lock, flags);
 	}
+	if (!mux->eps_enabled || !mux->in_ep) {
+		spin_unlock_irqrestore(&mux->in_lock, flags);
+		mutex_unlock(&mux->write_mutex);
+		return -ENODEV;
+	}
+	mux->tx_busy = true;
+	spin_unlock_irqrestore(&mux->in_lock, flags);
 
 	len = count;
-	if (copy_from_user(mux->out_buf, ubuf, len)) {
-		spin_unlock_irqrestore(&mux->out_lock, flags);
-		return -EFAULT;
+	if (copy_from_user(mux->in_buf, ubuf, len)) {
+		rc = -EFAULT;
+		goto err_busy;
 	}
 
-	req = usb_ep_alloc_request(mux->out_ep, GFP_KERNEL);
+	req = usb_ep_alloc_request(mux->in_ep, GFP_KERNEL);
 	if (!req) {
-		spin_unlock_irqrestore(&mux->out_lock, flags);
-		return -ENOMEM;
+		rc = -ENOMEM;
+		goto err_busy;
 	}
 
-	req->buf = mux->out_buf;
+	req->buf = mux->in_buf;
 	req->length = len;
 	req->context = mux;
 	req->complete = sailplay_complete;
 
-	rc = usb_ep_queue(mux->out_ep, req, GFP_KERNEL);
+	spin_lock_irqsave(&mux->in_lock, flags);
+	if (!mux->eps_enabled) {
+		spin_unlock_irqrestore(&mux->in_lock, flags);
+		usb_ep_free_request(mux->in_ep, req);
+		rc = -ENODEV;
+		goto err_busy;
+	}
+	mux->in_req = req;
+	spin_unlock_irqrestore(&mux->in_lock, flags);
+
+	rc = usb_ep_queue(mux->in_ep, req, GFP_KERNEL);
 	if (rc) {
-		usb_ep_free_request(mux->out_ep, req);
-		spin_unlock_irqrestore(&mux->out_lock, flags);
-		return rc;
+		spin_lock_irqsave(&mux->in_lock, flags);
+		if (mux->in_req == req)
+			mux->in_req = NULL;
+		spin_unlock_irqrestore(&mux->in_lock, flags);
+		usb_ep_free_request(mux->in_ep, req);
+		goto err_busy;
 	}
 
-	mux->out_req = req;
-	spin_unlock_irqrestore(&mux->out_lock, flags);
+	mutex_unlock(&mux->write_mutex);
 	return len;
+
+err_busy:
+	spin_lock_irqsave(&mux->in_lock, flags);
+	mux->tx_busy = false;
+	spin_unlock_irqrestore(&mux->in_lock, flags);
+	wake_up_all(&mux->in_wait);
+	mutex_unlock(&mux->write_mutex);
+	return rc;
 }
 
 static unsigned int sailplay_poll(struct file *file, poll_table *wait)
@@ -424,18 +482,18 @@ static unsigned int sailplay_poll(struct file *file, poll_table *wait)
 	unsigned int mask = 0;
 	unsigned long flags;
 
-	poll_wait(file, &mux->in_wait, wait);
 	poll_wait(file, &mux->out_wait, wait);
-
-	spin_lock_irqsave(&mux->in_lock, flags);
-	if (mux->in_req)
-		mask |= POLLIN | POLLRDNORM;
-	spin_unlock_irqrestore(&mux->in_lock, flags);
+	poll_wait(file, &mux->in_wait, wait);
 
 	spin_lock_irqsave(&mux->out_lock, flags);
-	if (!mux->out_req)
-		mask |= POLLOUT | POLLWRNORM;
+	if (mux->rx_ready)
+		mask |= POLLIN | POLLRDNORM;
 	spin_unlock_irqrestore(&mux->out_lock, flags);
+
+	spin_lock_irqsave(&mux->in_lock, flags);
+	if (mux->eps_enabled && !mux->tx_busy)
+		mask |= POLLOUT | POLLWRNORM;
+	spin_unlock_irqrestore(&mux->in_lock, flags);
 
 	return mask;
 }
@@ -547,50 +605,64 @@ static struct usb_function_instance *sailplay_alloc_inst(void)
 	mux->string_tabs[0] = &mux->string_tab;
 	mux->string_tabs[1] = NULL;
 
+	mutex_lock(&sailplay_idr_lock);
 	minor = idr_alloc(&sailplay_idr, mux, 0, SAILPLAY_MINORS - 1, GFP_KERNEL);
-	if (minor < 0)
+	mutex_unlock(&sailplay_idr_lock);
+	if (minor < 0) {
+		rc = minor;
 		goto err_free_mux;
+	}
 	mux->minor = minor;
 
-	cdev_init(&mux->cdev, &sailplay_fops);
-	dev = MKDEV(MAJOR(sailplay_dev), minor);
-	rc = cdev_add(&mux->cdev, dev, 1);
-	if (rc)
-		goto err_idr;
-	mux->dev = dev;
-
-	mux->in_buf = kmalloc(SAILPLAY_BUF_SIZE, GFP_KERNEL);
-	if (!mux->in_buf)
-		goto err_cdev;
-	mux->out_buf = kmalloc(SAILPLAY_BUF_SIZE, GFP_KERNEL);
-	if (!mux->out_buf)
-		goto err_in_buf;
-
-	mux->dev_node = device_create(sailplay_class, NULL, dev, mux, SAILPLAY_DEV_FMT, minor);
-	if (IS_ERR(mux->dev_node)) {
-		rc = PTR_ERR(mux->dev_node);
-		mux->dev_node = NULL;
-		goto err_out_buf;
-	}
-
-	config_group_init_type_name(&mux->inst.group, "", &sailplay_type);
-	mux->inst.fd = &sailplay_usb_func;
-	mux->inst.free_func_inst = sailplay_free_inst;
+	kref_init(&mux->ref);
+	mutex_init(&mux->read_mutex);
+	mutex_init(&mux->write_mutex);
 	spin_lock_init(&mux->in_lock);
 	spin_lock_init(&mux->out_lock);
 	init_waitqueue_head(&mux->in_wait);
 	init_waitqueue_head(&mux->out_wait);
 
+	mux->in_buf = kmalloc(SAILPLAY_BUF_SIZE, GFP_KERNEL);
+	if (!mux->in_buf) {
+		rc = -ENOMEM;
+		goto err_idr;
+	}
+	mux->out_buf = kmalloc(SAILPLAY_BUF_SIZE, GFP_KERNEL);
+	if (!mux->out_buf) {
+		rc = -ENOMEM;
+		goto err_in_buf;
+	}
+
+	cdev_init(&mux->cdev, &sailplay_fops);
+	dev = MKDEV(MAJOR(sailplay_dev), minor);
+	rc = cdev_add(&mux->cdev, dev, 1);
+	if (rc)
+		goto err_out_buf;
+	mux->dev = dev;
+
+	mux->dev_node = device_create(sailplay_class, NULL, dev, mux, SAILPLAY_DEV_FMT, minor);
+	if (IS_ERR(mux->dev_node)) {
+		rc = PTR_ERR(mux->dev_node);
+		mux->dev_node = NULL;
+		goto err_cdev;
+	}
+
+	config_group_init_type_name(&mux->inst.group, "", &sailplay_type);
+	mux->inst.fd = &sailplay_usb_func;
+	mux->inst.free_func_inst = sailplay_free_inst;
+
 	return &mux->inst;
 
+err_cdev:
+	cdev_del(&mux->cdev);
 err_out_buf:
 	kfree(mux->out_buf);
 err_in_buf:
 	kfree(mux->in_buf);
-err_cdev:
-	cdev_del(&mux->cdev);
 err_idr:
+	mutex_lock(&sailplay_idr_lock);
 	idr_remove(&sailplay_idr, minor);
+	mutex_unlock(&sailplay_idr_lock);
 err_free_mux:
 	kfree(mux);
 	return ERR_PTR(rc);

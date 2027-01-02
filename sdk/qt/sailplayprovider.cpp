@@ -284,6 +284,8 @@ bool SailplayProvider::handleMessage(const QDBusMessage &message, const QDBusCon
     if (message.interface() == propertiesInterface) {
         if (!app && m_content && message.arguments().value(0).toString() == contentInterface)
             return properties(message, connection, contentInterface, QVariantMap());
+        if (!app && m_navigation && message.arguments().value(0).toString() == navigationInterface)
+            return properties(message, connection, navigationInterface, QVariantMap());
         const Session session = m_sessions.value(message.path());
         const QVariantMap values = app ? QVariantMap{
             {QStringLiteral("ApiVersion"), uint(1)}, {QStringLiteral("ApplicationId"), m_applicationId},

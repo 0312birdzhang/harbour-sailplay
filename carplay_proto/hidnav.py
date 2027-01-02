@@ -348,7 +348,11 @@ class HidNavigation:
         self.layouts.pop(key, None)
         self.last_mask.pop(key, None)
         self.last_hat.pop(key, None)
+        for hk in [k for k in self.last_hat if isinstance(k, tuple) and k and k[0] == key]:
+            self.last_hat.pop(hk, None)
         self.last_buttons.pop(key, None)
+        for bk in [k for k in self.last_buttons if isinstance(k, tuple) and k and k[0] == key]:
+            self.last_buttons.pop(bk, None)
         self.last_axes.pop(key, None)
         self.last_wheel.pop(key, None)
 
@@ -389,7 +393,8 @@ class HidNavigation:
 
         keys = []
         now_buttons = set()
-        prev_buttons = self.last_buttons.get(uuid, set())
+        btn_key = (uuid, report_id)
+        prev_buttons = self.last_buttons.get(btn_key, set())
         axes_state = self.last_axes.setdefault(uuid, {})
         wheel_state = self.last_wheel.setdefault(uuid, {})
 
@@ -406,6 +411,8 @@ class HidNavigation:
                 lmin = f['min']
                 for k in range(f['count']):
                     val = (bits >> (offset + k * size)) & mask
+                    if lmin == 0 and val == 0:
+                        continue
                     u_idx = val - lmin
                     if 0 <= u_idx < len(usages):
                         key = NAV_BUTTON_USAGES.get(usages[u_idx])
@@ -455,7 +462,16 @@ class HidNavigation:
                     w_key = (report_id, idx)
                     prev_w = wheel_state.get(w_key)
                     wheel_state[w_key] = val
-                    delta = 0 if prev_w is None else (val - prev_w)
+                    if prev_w is None:
+                        delta = 0
+                    else:
+                        delta = val - prev_w
+                        span = f['max'] - f['min'] + 1
+                        if span > 1:
+                            if delta > span // 2:
+                                delta -= span
+                            elif delta < -(span // 2):
+                                delta += span
                 if delta:
                     key = 'Down' if delta > 0 else 'Up'
                     keys.extend([key] * min(abs(delta), MAX_STEPS))
@@ -463,7 +479,7 @@ class HidNavigation:
         for btn in ('Home', 'Escape', 'Return', 'Up', 'Down', 'Left', 'Right'):
             if btn in now_buttons and btn not in prev_buttons:
                 keys.append(btn)
-        self.last_buttons[uuid] = now_buttons
+        self.last_buttons[btn_key] = now_buttons
         return keys
 
     def _apply_inversion(self, key_name):

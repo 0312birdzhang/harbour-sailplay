@@ -54,7 +54,19 @@ class IAPTunnel:
                     return False
             try:
                 self.local.sendall(data)
-            except OSError:
+            except (socket.timeout, TimeoutError, OSError):
+                if self.link_stop:
+                    self.link_stop.set()
+                try:
+                    self.local.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                try:
+                    self.local.close()
+                except OSError:
+                    pass
+                self.local = None
+                self.link = None
                 return False
             return True
 
@@ -74,6 +86,7 @@ class IAPTunnel:
                 pass
             self.local.close()
         self.local, remote = socket.socketpair()
+        self.local.settimeout(0.5)
         self.link_stop = threading.Event()
         self.link = threading.Thread(target=self._run, args=(remote, self.link_stop), daemon=True,
                                      name='iAP tunnel link {}'.format(self.starts))

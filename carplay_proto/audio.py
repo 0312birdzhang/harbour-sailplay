@@ -292,24 +292,29 @@ class AudioSender:
             print('Audio RTCP sync socket failed: {}'.format(error), flush=True)
             return
         self.sync_sock = sock
+        self._sync_first = True
+        self._sync_control_port = int(control_port)
         spf = 1024 if self.aac else 352
         def run_sync():
             seq = 0
-            first = True
             while not self.stop.is_set():
                 try:
                     with self.send_lock:
                         torn_down = self.torn_down
                         next_ts = self.encoder.timestamp
-                    if not torn_down:
+                        first = self._sync_first
+                        sync_sock = self.sync_sock
+                        ctrl_port = self._sync_control_port
+                    if not torn_down and sync_sock is not None:
                         current_ts = max(0, next_ts - spf)
                         pkt = audio_sync_packet(seq, current_ts, next_ts, time.monotonic_ns(),
                                                 first=first, epoch_offset_secs=self.epoch_offset_secs)
-                        sock.send(pkt)
+                        sync_sock.send(pkt)
                         if first:
                             print('Audio RTCP 0xD4 sync started controlPort={} ts={}->{}'.format(
-                                control_port, current_ts, next_ts), flush=True)
-                            first = False
+                                ctrl_port, current_ts, next_ts), flush=True)
+                            with self.send_lock:
+                                self._sync_first = False
                         seq = (seq + 1) & 0xffff
                 except OSError as error:
                     if not self.stop.is_set():
@@ -357,9 +362,11 @@ class AudioSender:
         next call goes straight to SETUP: the caller must retry or recover.
         """
         import plistlib
+        from .qos import apply_dscp, DSCP_CS4_TOS
         kind=102 if self.aac else 100
         headers={'Content-Type':'application/x-apple-binary-plist'}
         with self.send_lock:
+            if self.stop.is_set():return False
             if not self.torn_down:
                 status,_,_=client.request('TEARDOWN','/',plistlib.dumps(
                     {'streams':[{'type':kind,'streamConnectionID':self.stream_id}]},fmt=plistlib.FMT_BINARY),headers)
@@ -375,11 +382,21 @@ class AudioSender:
             old=self.sock
             sock=socket.socket(old.family,socket.SOCK_DGRAM)
             try:
+                apply_dscp(sock, DSCP_CS4_TOS)
                 local=list(old.getsockname());local[1]=0;sock.bind(tuple(local));sock.settimeout(.5)
                 dest=list(peer);dest[1]=int(response['dataPort']);sock.connect(tuple(dest))
             except Exception:
                 sock.close()
                 raise
+            new_ctrl_port = response.get('controlPort')
+            if new_ctrl_port and self.sync_sock is not None:
+                try:
+                    sync_dest = list(peer); sync_dest[1] = int(new_ctrl_port)
+                    self.sync_sock.connect(tuple(sync_dest))
+                    self._sync_control_port = int(new_ctrl_port)
+                except OSError:
+                    pass
+            self._sync_first = True
             self.stream_id=stream_id;self.encoder=AudioEncoder(self.shared,stream_id);self.sock=sock
             self.resend_cache.clear()
             self.torn_down=False
@@ -443,9 +460,13 @@ class AudioSender:
         buf=getattr(self,'initial_pcm',b'');count=0;deadline=time.monotonic();last=time.monotonic();peak=0;capture_peak=0
         last_read=last;last_send=None;read_gap=send_gap=0;resets=0;send_timeouts=0;consecutive_timeouts=0
         ratecv_state=None
+        raw_tail=b''
         if self.sample_rate != 48000 and buf:
             import audioop
-            buf, ratecv_state = audioop.ratecv(buf, 2, 2, 48000, self.sample_rate, None)
+            aligned = len(buf) - (len(buf) % 4)
+            raw_tail = buf[aligned:]
+            buf, ratecv_state = (audioop.ratecv(buf[:aligned], 2, 2, 48000, self.sample_rate, None)
+                                 if aligned else (b'', None))
         try:
             while not self.stop.is_set():
                 if len(buf)<1408:
@@ -456,7 +477,12 @@ class AudioSender:
                     now=time.monotonic();read_gap=max(read_gap,now-last_read);last_read=now
                     if self.sample_rate != 48000:
                         import audioop
-                        data, ratecv_state = audioop.ratecv(data, 2, 2, 48000, self.sample_rate, ratecv_state)
+                        combined = raw_tail + data
+                        aligned = len(combined) - (len(combined) % 4)
+                        raw_tail = combined[aligned:]
+                        if not aligned:
+                            continue
+                        data, ratecv_state = audioop.ratecv(combined[:aligned], 2, 2, 48000, self.sample_rate, ratecv_state)
                     buf+=data
                 while len(buf)>=1408 and not self.stop.is_set():
                     chunk,buf=buf[:1408],buf[1408:]

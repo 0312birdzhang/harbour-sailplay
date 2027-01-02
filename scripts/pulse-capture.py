@@ -94,17 +94,22 @@ def pulse_connection():
     import dbus
     bus=dbus.bus.BusConnection(os.environ.get('DBUS_SESSION_BUS_ADDRESS') or
                                'unix:path=/run/user/{}/dbus/user_bus_socket'.format(os.getuid()))
-    lookup=dbus.Interface(bus.get_object('org.PulseAudio1','/org/pulseaudio/server_lookup1'),
-                          'org.freedesktop.DBus.Properties')
-    address=lookup.Get('org.PulseAudio.ServerLookup1','Address')
+    try:
+        lookup=dbus.Interface(bus.get_object('org.PulseAudio1','/org/pulseaudio/server_lookup1'),
+                              'org.freedesktop.DBus.Properties')
+        address=lookup.Get('org.PulseAudio.ServerLookup1','Address')
+    finally:
+        bus.close()
     return dbus.connection.Connection(str(address))
 
 
 def main_volume_properties():
     import dbus
     connection=pulse_connection()
-    return dbus.Interface(connection.get_object(object_path='/com/meego/mainvolume2'),
-                          'org.freedesktop.DBus.Properties')
+    props=dbus.Interface(connection.get_object(object_path='/com/meego/mainvolume2'),
+                         'org.freedesktop.DBus.Properties')
+    props._sailplay_connection=connection
+    return props
 
 
 @contextmanager
@@ -197,15 +202,20 @@ def restore_stream_entries(state):
 
 
 def save_main_volume():
+    props=None
     try:
-        props=main_volume_properties().GetAll('com.Meego.MainVolume2')
-        state={key:int(props[key]) for key in ('CurrentStep','StepCount')}
-        state['CallState']=str(props['CallState'])
+        props=main_volume_properties()
+        values=props.GetAll('com.Meego.MainVolume2')
+        state={key:int(values[key]) for key in ('CurrentStep','StepCount')}
+        state['CallState']=str(values['CallState'])
         print('Audio saved system volume step={}/{}'.format(state['CurrentStep'],state['StepCount']),file=sys.stderr,flush=True)
         return state
     except Exception as error:
         print('Audio system volume snapshot unavailable: '+str(error),file=sys.stderr,flush=True)
         return None
+    finally:
+        conn=getattr(props,'_sailplay_connection',None)
+        if conn is not None:conn.close()
 
 
 def restore_main_volume(state):
@@ -213,24 +223,28 @@ def restore_main_volume(state):
     if old is None:return
     import dbus
     props=main_volume_properties()
-    current=props.GetAll('com.Meego.MainVolume2')
-    same_scale=int(current['StepCount'])==old['StepCount']
-    temporary_maximum=(same_scale and str(current['CallState'])=='inactive'
-                       and int(current['CurrentStep'])==int(current['StepCount'])-1
-                       and 0<=old['CurrentStep']<int(current['CurrentStep']))
-    if (not same_scale or (str(current['CallState'])!=old['CallState'] and not temporary_maximum)):
-        # MainVolume steps are route-specific (e.g. Bluetooth 20, speaker 12).
-        # An old step cannot be restored into the new scale. Keeping the new
-        # route's setting is safe; retaining this record would poison every
-        # subsequent capture startup before it can produce PCM.
-        print('Audio volume context changed; preserving current step={}/{} callState={}'.format(
-            int(current['CurrentStep']), int(current['StepCount']), str(current['CallState'])),
-            file=sys.stderr,flush=True)
-        return False
-    props.Set('com.Meego.MainVolume2','CurrentStep',dbus.UInt32(old['CurrentStep']))
-    actual=int(props.Get('com.Meego.MainVolume2','CurrentStep'))
-    if actual!=old['CurrentStep']:raise RuntimeError('system volume restoration not confirmed')
-    print('Audio restored system volume step={}/{}'.format(actual,old['StepCount']),file=sys.stderr,flush=True)
+    try:
+        current=props.GetAll('com.Meego.MainVolume2')
+        same_scale=int(current['StepCount'])==old['StepCount']
+        temporary_maximum=(same_scale and str(current['CallState'])=='inactive'
+                           and int(current['CurrentStep'])==int(current['StepCount'])-1
+                           and 0<=old['CurrentStep']<int(current['CurrentStep']))
+        if (not same_scale or (str(current['CallState'])!=old['CallState'] and not temporary_maximum)):
+            # MainVolume steps are route-specific (e.g. Bluetooth 20, speaker 12).
+            # An old step cannot be restored into the new scale. Keeping the new
+            # route's setting is safe; retaining this record would poison every
+            # subsequent capture startup before it can produce PCM.
+            print('Audio volume context changed; preserving current step={}/{} callState={}'.format(
+                int(current['CurrentStep']), int(current['StepCount']), str(current['CallState'])),
+                file=sys.stderr,flush=True)
+            return False
+        props.Set('com.Meego.MainVolume2','CurrentStep',dbus.UInt32(old['CurrentStep']))
+        actual=int(props.Get('com.Meego.MainVolume2','CurrentStep'))
+        if actual!=old['CurrentStep']:raise RuntimeError('system volume restoration not confirmed')
+        print('Audio restored system volume step={}/{}'.format(actual,old['StepCount']),file=sys.stderr,flush=True)
+    finally:
+        conn=getattr(props,'_sailplay_connection',None)
+        if conn is not None:conn.close()
 
 
 def save_recovery(state):
@@ -365,12 +379,30 @@ def restore_outputs():
     # not save levels, so use a conservative level rather than expose 100%.
     for sink in state['mutes']:
         values=state.get('volumes',{}).get(sink)
-        pactl('set-sink-volume',sink,*(values or ['25%']))
-    restore_main_volume(state)
-    restore_stream_entries(state)
+        try:
+            pactl('set-sink-volume',sink,*(values or ['25%']))
+        except Exception as error:
+            print('Audio sink volume restore failed sink={}: {}'.format(sink,error),file=sys.stderr,flush=True)
+    try:
+        restore_main_volume(state)
+    except Exception as error:
+        print('Audio main volume restore failed: {}'.format(error),file=sys.stderr,flush=True)
+    try:
+        restore_stream_entries(state)
+    except Exception as error:
+        print('Audio stream-restore entry restore failed: {}'.format(error),file=sys.stderr,flush=True)
+    unmute_failed=False
     for sink,muted in state['mutes'].items():
-        pactl('set-sink-mute',sink,str(int(muted)))
-    os.unlink(ROUTE_STATE)
+        try:
+            pactl('set-sink-mute',sink,str(int(muted)))
+        except Exception as error:
+            unmute_failed=True
+            print('Audio sink mute restore failed sink={}: {}'.format(sink,error),file=sys.stderr,flush=True)
+    if not unmute_failed:
+        try:
+            os.unlink(ROUTE_STATE)
+        except FileNotFoundError:
+            pass
 
 
 def load_private_sink(name):

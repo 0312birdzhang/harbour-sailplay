@@ -225,7 +225,10 @@ static void *uplink_worker(void *arg) {
             break;
         }
         if (pr == 0) continue;
-        if (pfd.revents & (POLLHUP | POLLERR | POLLNVAL)) break;
+        if (!(pfd.revents & POLLIN)) {
+            if (pfd.revents & (POLLHUP | POLLERR | POLLNVAL)) break;
+            continue;
+        }
 
         uint8_t raw[2048];
         if (rem_len > 0) memcpy(raw, rem, rem_len);
@@ -285,7 +288,8 @@ int main(int argc, char **argv) {
     int self_test = 0;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--rate") == 0 && i + 1 < argc) {
-            rate = (uint32_t)atoi(argv[++i]);
+            int parsed = atoi(argv[++i]);
+            rate = (parsed >= 8000 && parsed <= 48000) ? (uint32_t)parsed : 16000;
         } else if (strcmp(argv[i], "--channels") == 0 && i + 1 < argc) {
             i++; /* mono telephony */
         } else if (strcmp(argv[i], "--self-test") == 0) {

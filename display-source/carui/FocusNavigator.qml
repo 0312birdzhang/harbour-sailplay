@@ -121,7 +121,6 @@ Item {
                 })
             }
             if (isTextInput(node)) return
-            return
         }
         var kids = node.children
         if (!kids) return
@@ -317,7 +316,14 @@ Item {
             target.forceActiveFocus()
             Qt.inputMethod.show()
         } else {
-            target.clicked(null)
+            target.clicked({
+                x: entry.w / 2,
+                y: entry.h / 2,
+                button: Qt.LeftButton,
+                buttons: Qt.LeftButton,
+                modifiers: Qt.NoModifier,
+                accepted: true
+            })
         }
         refreshTimer.restart()
     }
@@ -343,6 +349,7 @@ Item {
                 event.accepted = true
                 return true
             }
+            return false
         }
         if (k === Qt.Key_HomePage || k === Qt.Key_Home) {
             focusActive = true

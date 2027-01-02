@@ -46,13 +46,13 @@ class InputHandler:
             pass
 
     def point(self, pointer):
-        x, y = pointer.integer(1), pointer.integer(2)
-        if x is None or y is None or x > 0xffffffff or y > 0xffffffff:
+        x, y = pointer.integer(1, signed=True), pointer.integer(2, signed=True)
+        if x is None or y is None:
             raise ValueError('Android Auto touch coordinates missing')
         source_width = self.service.touch_width or self.video_width
         source_height = self.service.touch_height or self.video_height
-        x = min(source_width - 1, x) * self.video_width // source_width
-        y = min(source_height - 1, y) * self.video_height // source_height
+        x = max(0, min(source_width - 1, x)) * self.video_width // source_width
+        y = max(0, min(source_height - 1, y)) * self.video_height // source_height
         x += self.origin[0]
         y += self.origin[1]
         left, top, box_width, box_height = self.box

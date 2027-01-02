@@ -119,11 +119,18 @@ def main():
         stop.wait(0.25)
         cur_profile = active_card_profile(CARD_NAME)
         capture_source, capture_prev_port, has_voice_port, summary = find_voice_call_source()
+        switched_source = None
+        switched_prev_port = None
         print('Telephony bridge card_profile={} source={} port={}'.format(
             cur_profile, capture_source, capture_prev_port), file=sys.stderr, flush=True)
         print('Telephony bridge sources: {}'.format(' | '.join(summary)), file=sys.stderr, flush=True)
+        if not capture_source:
+            capture_source = SOURCE_NAME
+            print('Telephony bridge falling back to default source={}'.format(capture_source), file=sys.stderr, flush=True)
         if has_voice_port and capture_prev_port != VOICE_CALL_PORT:
             if run_pactl('set-source-port', capture_source, VOICE_CALL_PORT)[0]:
+                switched_source = capture_source
+                switched_prev_port = capture_prev_port
                 print('Telephony bridge switched {} port {} -> {}'.format(
                     capture_source, capture_prev_port, VOICE_CALL_PORT), file=sys.stderr, flush=True)
         run_pactl('set-source-volume', capture_source, '100%')
@@ -187,7 +194,9 @@ def main():
                         proc.kill()
                     except Exception:
                         pass
-        if prev_port and prev_port != VOICE_CALL_PORT:
+        if switched_source and switched_prev_port and switched_prev_port != VOICE_CALL_PORT:
+            run_pactl('set-source-port', switched_source, switched_prev_port)
+        elif prev_port and prev_port != VOICE_CALL_PORT:
             run_pactl('set-source-port', SOURCE_NAME, prev_port)
         if switched_profile and prev_profile:
             run_pactl('set-card-profile', CARD_NAME, prev_profile)

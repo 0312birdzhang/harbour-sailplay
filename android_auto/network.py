@@ -154,7 +154,9 @@ class NetworkHandover:
                 pass
 
         self.agent = Agent(self.bus, self.agent_path)
+        self.agent_registered = False
         self.manager.RegisterAgent(dbus.ObjectPath(self.agent_path))
+        self.agent_registered = True
         if not properties.get('Favorite') and str(properties.get('IPv4.Configuration', {}).get('Method', '')) in ('', 'off', 'unknown'):
             self.service(target).SetProperty('IPv4.Configuration', dbus.Dictionary(
                 {'Method': dbus.String('dhcp')}, signature='sv', variant_level=1))
@@ -163,23 +165,32 @@ class NetworkHandover:
                 self.service(target).SetProperty('Passphrase', dbus.String(password, variant_level=1))
             except dbus.DBusException:
                 pass
+        state_lock = threading.Lock()
         completed, errors = threading.Event(), []
 
+        def succeeded():
+            with state_lock:
+                completed.set()
+
         def failed(error):
-            errors.append(error)
-            completed.set()
+            with state_lock:
+                errors.append(error)
+                completed.set()
 
         attempts = 1
         deadline = time.monotonic() + timeout
         if properties.get('State') not in ('ready', 'online'):
-            self.service(target).Connect(reply_handler=completed.set, error_handler=failed, timeout=timeout)
+            self.service(target).Connect(reply_handler=succeeded, error_handler=failed, timeout=timeout)
         else:
             completed.set()
+        need_ipv6 = ':' in str(credentials.address or '')
         while not self.stop.is_set() and time.monotonic() < deadline:
             properties = self.service(target).GetProperties()
             interface = str(properties.get('Ethernet', {}).get('Interface', ''))
             local = str(properties.get('IPv4', {}).get('Address', ''))
-            if interface and (local or properties.get('IPv6', {}).get('Address')):
+            local_v6 = str(properties.get('IPv6', {}).get('Address', ''))
+            has_address = bool(local_v6) if need_ipv6 else bool(local)
+            if interface and has_address:
                 associated_ssid, associated_bssid = associated_network(self.bus, interface)
                 if associated_ssid == ssid:
                     if credentials.bssid and associated_bssid != credentials.bssid.lower():
@@ -188,15 +199,17 @@ class NetworkHandover:
                         raise RuntimeError('head-unit Wi-Fi has no usable local address')
                     self.log('Android Auto head-unit Wi-Fi association and local address confirmed')
                     return interface, local
-            if completed.is_set() and errors:
-                error = errors[0]
+            with state_lock:
+                error = errors[0] if (completed.is_set() and errors) else None
+            if error is not None:
                 name = getattr(error, 'get_dbus_name', lambda: type(error).__name__)()
                 self.log('Android Auto Wi-Fi connect failed attempt={}/3 dbusError={} state={} strength={} error={} agentError={}'.format(
                     attempts, name, properties.get('State'), properties.get('Strength'),
                     properties.get('Error'), agent_error[0]))
                 if name == 'net.connman.Error.InProgress':
-                    errors.clear()
-                    completed.clear()
+                    with state_lock:
+                        errors.clear()
+                        completed.clear()
                 elif (name in ('net.connman.Error.NoCarrier', 'net.connman.Error.Failed')
                         and properties.get('Error') not in ('invalid-key', 'auth-failed', 'blocked')
                         and agent_error[0] not in ('invalid-key', 'auth-failed', 'blocked')
@@ -219,9 +232,10 @@ class NetworkHandover:
                     attempts += 1
                     self.log('Android Auto retrying head-unit Wi-Fi attempt={}/3 remainingSeconds={:.1f}'.format(
                         attempts, remaining))
-                    errors.clear()
-                    completed.clear()
-                    self.service(target).Connect(reply_handler=completed.set, error_handler=failed, timeout=remaining)
+                    with state_lock:
+                        errors.clear()
+                        completed.clear()
+                    self.service(target).Connect(reply_handler=succeeded, error_handler=failed, timeout=remaining)
                 else:
                     raise error
             self.stop.wait(.2)
@@ -234,7 +248,12 @@ class NetworkHandover:
         try:
             if self.agent is not None:
                 try:
-                    self.manager.UnregisterAgent(dbus.ObjectPath(self.agent_path))
+                    if getattr(self, 'agent_registered', True):
+                        try:
+                            self.manager.UnregisterAgent(dbus.ObjectPath(self.agent_path))
+                        except dbus.DBusException:
+                            pass
+                        self.agent_registered = False
                 finally:
                     self.agent.remove_from_connection()
                     self.agent = None

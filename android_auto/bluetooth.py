@@ -128,7 +128,7 @@ def find_channel(local, remote, timeout=3):
             peer.settimeout(remaining)
             parameters = b'\x35\x11\x1c' + AA_SERVICE + b'\x20\x00\x35\x05\x0a\x00\x00\xff\xff' + continuation
             peer.sendall(struct.pack('!BHH', 6, transaction, len(parameters)) + parameters)
-            response = peer.recv(MAX_SDP_BYTES + 5)
+            response = peer.recv(MAX_SDP_BYTES + 24)
             if len(response) < 8:
                 raise ValueError('truncated SDP response')
             pdu, identifier, length = struct.unpack_from('!BHH', response)

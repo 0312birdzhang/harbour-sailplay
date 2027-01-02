@@ -100,78 +100,103 @@ Window {
             width: safeArea.bottomDock ? parent.width - 32 : parent.width - 12
             height: safeArea.bottomDock ? parent.height - 12 : parent.height - 32
             radius: 22
+            clip: true
             color: carPalette.ambience ? carPalette.surface : carPalette.dock
             border.width: carPalette.ambience ? 1 : 0
             border.color: Qt.rgba(carPalette.text.r, carPalette.text.g, carPalette.text.b, carPalette.day ? 0.12 : 0.16)
             readonly property int appTop: 176
             readonly property int appStep: 112
-            readonly property int appSlots: Math.max(3, Math.floor((Math.max(0, height - appTop - 108) + (appStep - 90)) / appStep))
-            Text { y: 14; anchors.horizontalCenter: parent.horizontalCenter; text: root.clockText; color: carPalette.text; font.pixelSize: 36; font.bold: true }
+            readonly property int appLeft: 176
+            readonly property int bottomAppSize: Math.max(56, Math.min(78, Math.round(height - 16)))
+            readonly property int bottomAppStep: bottomAppSize + 14
+            readonly property int appSlots: safeArea.bottomDock
+                ? Math.max(2, Math.floor(Math.max(0, width - appLeft - (bottomAppSize + 24)) / bottomAppStep))
+                : Math.max(3, Math.floor((Math.max(0, height - appTop - 108) + (appStep - 90)) / appStep))
+            Text {
+                x: safeArea.bottomDock ? 16 : Math.round((parent.width - width) / 2)
+                y: safeArea.bottomDock ? 10 : 14
+                text: root.clockText; color: carPalette.text
+                font.pixelSize: safeArea.bottomDock ? 28 : 36; font.bold: true
+            }
             Row {
-                anchors.horizontalCenter: parent.horizontalCenter; y: 70; spacing: 7
-            Row {
-                visible: root.status.mobileSupported === true; spacing: 3; height: 24
-                Repeater {
-                    model: 4
-                    Rectangle {
-                        width: 7; height: 7 + index * 5; anchors.bottom: parent.bottom; radius: 1
-                        color: root.mobile >= (index + 1) * 25 ? carPalette.text : carPalette.disabled
+                x: safeArea.bottomDock ? 16 : Math.round((parent.width - width) / 2)
+                y: safeArea.bottomDock ? 46 : 70
+                spacing: 7
+                Row {
+                    visible: root.status.mobileSupported === true; spacing: 3; height: 24
+                    Repeater {
+                        model: 4
+                        Rectangle {
+                            width: 7; height: 7 + index * 5; anchors.bottom: parent.bottom; radius: 1
+                            color: root.mobile >= (index + 1) * 25 ? carPalette.text : carPalette.disabled
+                        }
+                    }
+                }
+                Text { visible: root.status.mobileSupported === true; width: 33; text: root.mobile < 0 ? "—" : (root.status.mobileType || ""); color: carPalette.text; font.pixelSize: 18; anchors.verticalCenter: parent.verticalCenter }
+                Canvas {
+                    width: 32; height: 27
+                    property int strength: root.status.wifiConnected ? root.status.wifiStrength : -1
+                    onStrengthChanged: requestPaint()
+                    property color ink: carPalette.text
+                    property color dim: carPalette.disabled
+                    onInkChanged: requestPaint()
+                    onDimChanged: requestPaint()
+                    onPaint: {
+                        var c = getContext("2d"); c.clearRect(0, 0, width, height); c.lineWidth = 3; c.lineCap = "round"
+                        for (var i = 0; i < 3; i++) {
+                            c.strokeStyle = strength >= (i * 33 + 1) ? carPalette.text : carPalette.disabled
+                            c.beginPath(); c.arc(16, 25, 6 + i * 7, Math.PI * 1.24, Math.PI * 1.76); c.stroke()
+                        }
+                        c.fillStyle = strength >= 0 ? carPalette.text : carPalette.disabled; c.beginPath(); c.arc(16, 24, 2, 0, Math.PI * 2); c.fill()
                     }
                 }
             }
-            Text { visible: root.status.mobileSupported === true; width: 33; text: root.mobile < 0 ? "—" : (root.status.mobileType || ""); color: carPalette.text; font.pixelSize: 18; anchors.verticalCenter: parent.verticalCenter }
-            Canvas {
-                width: 32; height: 27
-                property int strength: root.status.wifiConnected ? root.status.wifiStrength : -1
-                onStrengthChanged: requestPaint()
-                property color ink: carPalette.text
-                property color dim: carPalette.disabled
-                onInkChanged: requestPaint()
-                onDimChanged: requestPaint()
-                onPaint: {
-                    var c = getContext("2d"); c.clearRect(0, 0, width, height); c.lineWidth = 3; c.lineCap = "round"
-                    for (var i = 0; i < 3; i++) {
-                        c.strokeStyle = strength >= (i * 33 + 1) ? carPalette.text : carPalette.disabled
-                        c.beginPath(); c.arc(16, 25, 6 + i * 7, Math.PI * 1.24, Math.PI * 1.76); c.stroke()
+            Row {
+                x: safeArea.bottomDock ? 16 : Math.round((parent.width - width) / 2)
+                y: safeArea.bottomDock ? 74 : 112
+                spacing: 8
+                Rectangle {
+                    width: 38; height: 20; radius: 4; color: "transparent"; border.width: 2; border.color: root.battery >= 0 ? carPalette.text : carPalette.disabled
+                    Rectangle { x: 4; y: 4; height: 12; width: Math.max(0, 30 * root.battery / 100); radius: 1; color: root.status.charging ? "#55dc83" : root.battery <= 20 ? "#ff675c" : carPalette.text }
+                    Rectangle { x: 39; y: 6; width: 3; height: 8; radius: 1; color: carPalette.batteryCap }
+                    Text { anchors.centerIn: parent; text: root.status.charging ? "ϟ" : ""; color: "#14251a"; font.pixelSize: 20 }
+                }
+                Text { text: root.battery < 0 ? "—" : root.battery + "%"; color: carPalette.text; font.pixelSize: 18 }
+            }
+            Repeater {
+                model: carController.dockApps.slice(0, dockPill.appSlots)
+                Rectangle {
+                    width: safeArea.bottomDock ? dockPill.bottomAppSize : 90
+                    height: safeArea.bottomDock ? dockPill.bottomAppSize : 90
+                    x: safeArea.bottomDock ? dockPill.appLeft + index * dockPill.bottomAppStep : Math.round((parent.width - width) / 2)
+                    y: safeArea.bottomDock ? Math.round((parent.height - height) / 2) : dockPill.appTop + index * dockPill.appStep
+                    radius: safeArea.bottomDock ? 18 : 21
+                    color: dockTouch.pressed ? carPalette.pressed : carPalette.ambience && modelData.icon ? "transparent" : carPalette.surface
+                    Image { anchors.centerIn: parent; width: Math.round(parent.width * 0.86); height: Math.round(parent.height * 0.86); fillMode: Image.PreserveAspectFit; source: modelData.icon ? "file://" + modelData.icon : ""; visible: source !== "" }
+                    Text { anchors.centerIn: parent; text: modelData.icon ? "" : modelData.name.charAt(0); color: carPalette.text; font.pixelSize: safeArea.bottomDock ? 30 : 38 }
+                    // The ambience glow marks the application on screen.
+                    Silica.GlassItem {
+                        objectName: "dockActiveGlow"
+                        visible: modelData.appId !== "" && (carController.currentApp === modelData.appId
+                            || (carController.musicActive && carController.lastMusicApp === modelData.appId))
+                        anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - height / 2 + 6
+                        width: 52; height: 52
+                        color: carPalette.highlightColor; backgroundColor: carPalette.glowBackgroundColor; falloffRadius: 0.2; radius: 0.2; cache: false
                     }
-                    c.fillStyle = strength >= 0 ? carPalette.text : carPalette.disabled; c.beginPath(); c.arc(16, 24, 2, 0, Math.PI * 2); c.fill()
+                    MouseArea { id: dockTouch; anchors.fill: parent; onClicked: { root.settingsOpen = false; carController.dockClicked(modelData.appId) } }
                 }
             }
-        }
-        Row {
-            y: 112; anchors.horizontalCenter: parent.horizontalCenter; spacing: 8
             Rectangle {
-                width: 38; height: 20; radius: 4; color: "transparent"; border.width: 2; border.color: root.battery >= 0 ? carPalette.text : carPalette.disabled
-                Rectangle { x: 4; y: 4; height: 12; width: Math.max(0, 30 * root.battery / 100); radius: 1; color: root.status.charging ? "#55dc83" : root.battery <= 20 ? "#ff675c" : carPalette.text }
-                Rectangle { x: 39; y: 6; width: 3; height: 8; radius: 1; color: carPalette.batteryCap }
-                Text { anchors.centerIn: parent; text: root.status.charging ? "ϟ" : ""; color: "#14251a"; font.pixelSize: 20 }
+                width: safeArea.bottomDock ? dockPill.bottomAppSize : 90
+                height: safeArea.bottomDock ? dockPill.bottomAppSize : 86
+                x: safeArea.bottomDock ? parent.width - width - 12 : Math.round((parent.width - width) / 2)
+                y: safeArea.bottomDock ? Math.round((parent.height - height) / 2) : parent.height - 96
+                radius: safeArea.bottomDock ? 18 : 22
+                color: homeTouch.pressed ? carPalette.pressed : "transparent"
+                Grid { id: homeGrid; visible: carController.dashboardActive || (!carController.returnToDashboard && (carController.musicActive || carController.currentApp !== "")); anchors.centerIn: parent; columns: 3; spacing: 5; Repeater { model: 9; Rectangle { width: 11; height: 11; radius: 3; color: carPalette.text } } }
+                Text { visible: !homeGrid.visible; anchors.centerIn: parent; text: "◫"; color: carPalette.text; font.pixelSize: safeArea.bottomDock ? 34 : 42 }
+                MouseArea { id: homeTouch; anchors.fill: parent; onClicked: { if (root.settingsOpen) { root.settingsOpen = false; return } carController.homeClicked() } }
             }
-            Text { text: root.battery < 0 ? "—" : root.battery + "%"; color: carPalette.text; font.pixelSize: 18 }
-        }
-        Repeater {
-            model: carController.dockApps.slice(0, dockPill.appSlots)
-            Rectangle {
-                anchors.horizontalCenter: parent.horizontalCenter; y: dockPill.appTop + index * dockPill.appStep; width: 90; height: 90; radius: 21; color: dockTouch.pressed ? carPalette.pressed : carPalette.ambience && modelData.icon ? "transparent" : carPalette.surface
-                Image { anchors.centerIn: parent; width: 78; height: 78; fillMode: Image.PreserveAspectFit; source: modelData.icon ? "file://" + modelData.icon : ""; visible: source !== "" }
-                Text { anchors.centerIn: parent; text: modelData.icon ? "" : modelData.name.charAt(0); color: carPalette.text; font.pixelSize: 38 }
-                // The ambience glow marks the application on screen.
-                Silica.GlassItem {
-                    objectName: "dockActiveGlow"
-                    visible: modelData.appId !== "" && (carController.currentApp === modelData.appId
-                        || (carController.musicActive && carController.lastMusicApp === modelData.appId))
-                    anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - height / 2 + 6
-                    width: 52; height: 52
-                    color: carPalette.highlightColor; backgroundColor: carPalette.glowBackgroundColor; falloffRadius: 0.2; radius: 0.2; cache: false
-                }
-                MouseArea { id: dockTouch; anchors.fill: parent; onClicked: { root.settingsOpen = false; carController.dockClicked(modelData.appId) } }
-            }
-        }
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 96; width: 90; height: 86; radius: 22; color: homeTouch.pressed ? carPalette.pressed : "transparent"
-            Grid { id: homeGrid; visible: carController.dashboardActive || (!carController.returnToDashboard && (carController.musicActive || carController.currentApp !== "")); anchors.centerIn: parent; columns: 3; spacing: 5; Repeater { model: 9; Rectangle { width: 11; height: 11; radius: 3; color: carPalette.text } } }
-            Text { visible: !homeGrid.visible; anchors.centerIn: parent; text: "◫"; color: carPalette.text; font.pixelSize: 42 }
-            MouseArea { id: homeTouch; anchors.fill: parent; onClicked: { if (root.settingsOpen) { root.settingsOpen = false; return } carController.homeClicked() } }
-        }
         }
     }
     Silica.SlideshowView {

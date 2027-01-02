@@ -2731,6 +2731,13 @@ private:
             m_renderers.insert(app.id, process);
             connect(process, static_cast<void(QProcess::*)(int, QProcess::ExitStatus)>(&QProcess::finished),
                     this, [this, process, app](int code, QProcess::ExitStatus) {
+                const qint64 pid = process->property("sailplayIdentityPid").toLongLong();
+                QFile record(QStringLiteral("/run/user/100000/sailplay-app-%1").arg(pid));
+                if (pid > 0 && record.open(QIODevice::ReadOnly)
+                    && record.readAll() == process->property("sailplayIdentityBytes").toByteArray()) {
+                    record.close();
+                    record.remove();
+                }
                 if (m_renderers.value(app.id) != process) {
                     process->deleteLater();
                     return;

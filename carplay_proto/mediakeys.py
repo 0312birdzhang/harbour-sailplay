@@ -54,6 +54,8 @@ def pressed_usages(layouts,data):
         if offset+size*count>len(body)*8:raise ValueError('short media report')
         for index in range(count):
             value=(bits>>(offset+size*index))&((1<<size)-1)
+            if not variable and minimum == 0 and value == 0:
+                continue
             usage=usages[min(index,len(usages)-1)] if variable else usages[value-minimum] if 0<=value-minimum<len(usages) else None
             if usage and usage in ACTIONS and (not variable or value):pressed.add(usage)
     return pressed
@@ -131,7 +133,8 @@ class MediaKeys:
         if self.active:return
         self.active=True
         fd=os.open(MARKER,os.O_CREAT|os.O_WRONLY|os.O_TRUNC|os.O_NOFOLLOW,0o600);os.close(fd)
-        self.pending.put_nowait('ResumePreferred')
+        try:self.pending.put_nowait('ResumePreferred')
+        except queue.Full:print('Media control queue full on start',flush=True)
     def close(self):
         self.stop.set();self.thread.join(4.5)
         if self.active:

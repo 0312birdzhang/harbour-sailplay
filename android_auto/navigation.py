@@ -96,41 +96,51 @@ class NavigationBridge:
                 self.last_turn = None
                 self.last_distance = None
             return
-        nav = snapshot.get('navigation') or {}
-        state = str(nav.get('state', '')).lower()
-        if state in ('rerouting', 'recalculating'):
-            status = STATUS_REROUTING
-        elif state in ('active', 'navigating', 'guidance'):
-            status = STATUS_NAVIGATION
-        else:
-            status = STATUS_INACTIVE
-        if status != self.last_status:
-            transport.send(self.channel, 0x8004, encode_status(status))
-            self.last_status = status
-        if status == STATUS_INACTIVE:
-            self.last_turn = None
-            self.last_distance = None
-            return
-        maneuver = str(nav.get('maneuver') or nav.get('turn') or '').lower()
-        road = str(nav.get('roadName') or nav.get('instruction') or nav.get('destinationName') or '')
-        turn_key = (road, _turn_side(maneuver), MANEUVER_EVENTS.get(maneuver, 0))
-        if turn_key != self.last_turn:
-            transport.send(self.channel, 0x8005, encode_next_turn(*turn_key))
-            self.last_turn = turn_key
-        distance = nav.get('maneuverDistanceMeters')
-        if distance is None:
-            distance = nav.get('remainingDistanceMeters')
-        seconds = nav.get('remainingSeconds') or 0
-        if distance is not None:
-            dist_key = (int(distance), int(seconds))
-            if dist_key != self.last_distance:
-                transport.send(self.channel, 0x8006, encode_next_turn_distance(*dist_key))
-                self.last_distance = dist_key
+        try:
+            nav = snapshot.get('navigation') if isinstance(snapshot, dict) else None
+            nav = nav if isinstance(nav, dict) else {}
+            state = str(nav.get('state', '')).lower()
+            if state in ('rerouting', 'recalculating'):
+                status = STATUS_REROUTING
+            elif state in ('active', 'navigating', 'guidance'):
+                status = STATUS_NAVIGATION
+            else:
+                status = STATUS_INACTIVE
+            if status != self.last_status:
+                transport.send(self.channel, 0x8004, encode_status(status))
+                self.last_status = status
+            if status == STATUS_INACTIVE:
+                self.last_turn = None
+                self.last_distance = None
+                return
+            maneuver = str(nav.get('maneuver') or nav.get('turn') or '').lower()
+            road = str(nav.get('roadName') or nav.get('instruction') or nav.get('destinationName') or '')
+            turn_key = (road, _turn_side(maneuver), MANEUVER_EVENTS.get(maneuver, 0))
+            if turn_key != self.last_turn:
+                transport.send(self.channel, 0x8005, encode_next_turn(*turn_key))
+                self.last_turn = turn_key
+            distance = nav.get('maneuverDistanceMeters')
+            if distance is None:
+                distance = nav.get('remainingDistanceMeters')
+            seconds = nav.get('remainingSeconds') or 0
+            if distance is not None:
+                import math
+                dist_f = float(distance)
+                sec_f = float(seconds)
+                if math.isfinite(dist_f) and math.isfinite(sec_f):
+                    dist_key = (max(0, int(dist_f)), max(0, int(sec_f)))
+                    if dist_key != self.last_distance:
+                        transport.send(self.channel, 0x8006, encode_next_turn_distance(*dist_key))
+                        self.last_distance = dist_key
+        except (ValueError, TypeError, AttributeError, OverflowError):
+            logging.debug('Android Auto navigation snapshot malformed', exc_info=True)
 
     def close(self, transport=None):
-        if transport is not None and self.last_status not in (None, STATUS_INACTIVE):
+        if (transport is not None and self.last_status not in (None, STATUS_INACTIVE)
+                and getattr(transport, 'ready', True)
+                and not (callable(getattr(transport, 'stopped', None)) and transport.stopped())):
             try:
                 transport.send(self.channel, 0x8004, encode_status(STATUS_INACTIVE))
-            except OSError:
+            except (OSError, RuntimeError):
                 pass
         self.last_status = STATUS_INACTIVE

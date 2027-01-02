@@ -164,6 +164,7 @@ class Transport:
 
     def receive_fragment(self, timeout):
         deadline = time.monotonic() + timeout
+        polled = False
         while not self.stopped():
             fragment = self.reader.next()
             if fragment is not None:
@@ -173,8 +174,13 @@ class Transport:
                 raise TimeoutError('AAP peer left an incomplete fragment')
             remaining = deadline - time.monotonic()
             if remaining < 0:
-                return None
+                if polled:
+                    return None
+                remaining = 0
+            polled = True
             if not select.select([self.sock], [], [], min(remaining, .1))[0]:
+                if deadline - time.monotonic() <= 0:
+                    return None
                 continue
             data = self.sock.recv(65536)
             if not data:
@@ -281,6 +287,10 @@ class Transport:
                 if len(plaintext) > 65535:
                     raise ValueError('AAP TLS plaintext exceeds fragment limit')
             if not plaintext:
+                if (fragment.flags & (FIRST | LAST)) in (FIRST, LAST):
+                    packet = self.assembler.add(fragment, b'')
+                    if packet is not None:
+                        return packet
                 continue
             packet = self.assembler.add(fragment, bytes(plaintext))
             if packet is not None:

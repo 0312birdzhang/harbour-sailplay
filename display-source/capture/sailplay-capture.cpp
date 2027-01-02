@@ -87,8 +87,10 @@ int main(int argc, char **argv)
     auto onEncoded = [&](const uint8_t *data, size_t size, bool idr) {
         (void)idr;
         std::lock_guard<std::mutex> lk(outMtx);
-        fwrite(data, 1, size, out);
-        fflush(out);
+        if (fwrite(data, 1, size, out) != size || fflush(out) != 0) {
+            clearerr(out);
+            return;
+        }
         outFrames.fetch_add(1, std::memory_order_relaxed);
         outBytes.fetch_add(size, std::memory_order_relaxed);
     };

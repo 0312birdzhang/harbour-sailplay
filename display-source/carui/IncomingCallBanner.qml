@@ -15,7 +15,7 @@ Item {
     property int callStatus: VoiceCall.STATUS_NULL
     readonly property bool isIncoming: callStatus === VoiceCall.STATUS_INCOMING || callStatus === VoiceCall.STATUS_WAITING
     readonly property bool hasCall: activeCall !== null && callStatus !== VoiceCall.STATUS_NULL && callStatus !== VoiceCall.STATUS_DISCONNECTED
-    readonly property bool showBanner: hasCall && (isIncoming || carController.currentApp !== "voicecall-ui")
+    readonly property bool showBanner: hasCall && (isIncoming || carController.currentApp !== "sailplay-phone")
 
     VoiceCallManager {
         id: callManager
@@ -90,7 +90,7 @@ Item {
                 if (bannerRoot.activeCall && bannerRoot.isIncoming) {
                     bannerRoot.activeCall.answer()
                 } else {
-                    carController.dockClicked("voicecall-ui")
+                    carController.dockClicked("sailplay-phone")
                 }
             } else if (action === "PhoneHangup") {
                 if (bannerRoot.activeCall) {
@@ -121,7 +121,7 @@ Item {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: carController.dockClicked("voicecall-ui")
+            onClicked: carController.dockClicked("sailplay-phone")
         }
 
         Row {

@@ -201,7 +201,7 @@ class PairVerify(object):
             if state == STATE_M2:
                 return self._controller_handle_m2(items)
             if state == STATE_M4:
-                self._controller_handle_m4()
+                self._controller_handle_m4(items)
                 return None
         else:
             if state == STATE_M1:
@@ -217,24 +217,27 @@ class PairVerify(object):
         _require_peer_key(self.peer_long_term_public_key)
         encrypted = _require(items, tlv8.TYPE_ENCRYPTED_DATA, "m2")
 
-        self._peer_ephemeral_public_key = _require(
+        peer_ephemeral_public_key = _require(
             items, tlv8.TYPE_PUBLIC_KEY, "m2")
-        self._shared = pubkey.x25519_shared(
-            self._ephemeral.secret, self._peer_ephemeral_public_key)
-        self._encryption_key = verify_encryption_key(self._shared)
+        shared = pubkey.x25519_shared(
+            self._ephemeral.secret, peer_ephemeral_public_key)
+        encryption_key = verify_encryption_key(shared)
 
         sub = tlv8.decode(crypto.chacha_open(
-            self._encryption_key, verify_nonce(MSG02_NONCE_LABEL),
+            encryption_key, verify_nonce(MSG02_NONCE_LABEL),
             bytes(encrypted)))
         peer_id = _require(sub, tlv8.TYPE_IDENTIFIER, "the m2 payload")
         peer_signature = _require(sub, tlv8.TYPE_SIGNATURE, "the m2 payload")
 
         signature_data_ = signature_data(
-            self._peer_ephemeral_public_key, peer_id,
+            peer_ephemeral_public_key, peer_id,
             self.ephemeral_public_key)
         _check_signature(self.peer_long_term_public_key, signature_data_,
                          peer_signature, "the accessory")
 
+        self._peer_ephemeral_public_key = peer_ephemeral_public_key
+        self._shared = shared
+        self._encryption_key = encryption_key
         self.peer_id = bytes(peer_id)
         self.control_keys = derive_control_keys(self._shared, self.role)
         self.verified = True
@@ -258,7 +261,14 @@ class PairVerify(object):
             tlv8.Item(tlv8.TYPE_ENCRYPTED_DATA, sealed),
         ])
 
-    def _controller_handle_m4(self):
+    def _controller_handle_m4(self, items=None):
+        if items and tlv8.TYPE_ERROR in items:
+            self.verified = False
+            self.control_keys = None
+            self._shared = None
+            self._encryption_key = None
+            self._peer_ephemeral_public_key = None
+            raise PairVerifyError("accessory rejected m3")
         if not self.verified:
             raise PairVerifyError("m4 before m2")
 

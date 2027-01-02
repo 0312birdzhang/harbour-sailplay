@@ -174,11 +174,18 @@ def media_established(path='/run/sailplay-media.lock'):
 
 def touch_handover_heartbeat():
     """Keep the independent restore worker from reviving the old network."""
+    import stat
+    flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW
     try:
-        os.utime(HANDOVER_HEARTBEAT, None)
-    except FileNotFoundError:
-        descriptor = os.open(HANDOVER_HEARTBEAT, os.O_WRONLY | os.O_CREAT |
-                             os.O_NOFOLLOW, 0o600)
+        descriptor = os.open(HANDOVER_HEARTBEAT, flags, 0o600)
+    except OSError:
+        return
+    try:
+        st = os.fstat(descriptor)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid():
+            return
+        os.utime(descriptor, None)
+    finally:
         os.close(descriptor)
 
 
@@ -1163,6 +1170,9 @@ def main():
     logging.info('phone profile registered; waiting for RFCOMM connection')
     if args.seconds:
         GLib.timeout_add_seconds(args.seconds, lambda: (loop.quit(), False)[1])
+    def _handle_term(*_args):
+        GLib.idle_add(loop.quit)
+    signal.signal(signal.SIGTERM, _handle_term)
     try:
         loop.run()
     except KeyboardInterrupt:

@@ -12,7 +12,7 @@ import plistlib
 import socket
 import threading
 from .rtspclient import connect
-from .videodemo import ScreenEncoder
+from .videodemo import ScreenEncoder, is_idr_nal
 
 CLUSTER_MAP_URL = 'maps:/car/instrumentcluster/map'
 
@@ -91,7 +91,7 @@ class ClusterScreenSession:
             stream = next(s for s in streams if int(s.get('type', 0)) == 111)
             self.video = connect(self.address, int(stream['dataPort']), self.interface).sock
             self.stream_id = sid
-            self.encoder = ScreenEncoder(self.shared, sid, self.packet_profile)
+            self.encoder = ScreenEncoder(self.shared, sid, self.packet_profile, codec=getattr(self, 'codec', 'h264'))
             self.config = None
             self.need_idr = True
             return True
@@ -114,7 +114,7 @@ class ClusterScreenSession:
         with self.lock:
             if self.video is None or not self.showing:
                 return False
-            if self.need_idr and not any(n and (n[0] & 31) == 5 for n in nals):
+            if self.need_idr and not any(is_idr_nal(n, getattr(self, 'codec', 'h264')) for n in nals):
                 return False
             if config != self.config:
                 self.video.sendall(self.encoder.config(

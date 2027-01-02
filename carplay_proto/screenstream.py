@@ -6,24 +6,25 @@ import struct
 import threading
 import time
 from .rtspclient import connect
-from .videodemo import ScreenEncoder
+from .videodemo import ScreenEncoder, is_idr_nal
 
 
 class ScreenStream:
     def __init__(self, client, address, interface, shared, display, video, stream_id, width=1920, height=720, request_keyframe=None, packet_profile='ios',
-                 resume_record=True, keepalive_stats=False, fps=30, epoch_offset_secs=0):
+                 resume_record=True, keepalive_stats=False, fps=30, epoch_offset_secs=0, codec='h264'):
         self.packet_profile=packet_profile
         self.resume_record=resume_record
         self.keepalive_stats=keepalive_stats
         self.fps=fps
         self.epoch_offset_secs=epoch_offset_secs
+        self.codec=codec
         self.width,self.height=width,height
         self.client, self.address, self.interface = client, address, interface
         self.shared, self.display = shared, display
         self.video = video
         self.desired_owner=1
         self.reopen_required=False
-        self.encoder = ScreenEncoder(shared, stream_id, self.packet_profile, epoch_offset_secs=self.epoch_offset_secs)
+        self.encoder = ScreenEncoder(shared, stream_id, self.packet_profile, epoch_offset_secs=self.epoch_offset_secs, codec=self.codec)
         self.config = None
         self.need_idr = True
         self.last_keepalive = time.monotonic()
@@ -84,7 +85,7 @@ class ScreenStream:
                 raise RuntimeError('screen resume SETUP rejected')
             stream = next(s for s in plistlib.loads(body)['streams'] if s['type'] == 110)
             self.video = connect(self.address, int(stream['dataPort']), self.interface).sock
-            self.encoder = ScreenEncoder(self.shared, stream_id, self.packet_profile, epoch_offset_secs=self.epoch_offset_secs)
+            self.encoder = ScreenEncoder(self.shared, stream_id, self.packet_profile, epoch_offset_secs=self.epoch_offset_secs, codec=self.codec)
             self.config, self.need_idr = None, True
             if self.resume_record:
                 try:
@@ -142,7 +143,7 @@ class ScreenStream:
         with self.lock:
             if self.video is None or self.desired_owner!=1:
                 return False
-            if self.need_idr and not any(n and n[0] & 31 == 5 for n in nals):
+            if self.need_idr and not any(is_idr_nal(n, self.codec) for n in nals):
                 return False
             if config != self.config:
                 self.video.sendall(self.encoder.config(config, self.width, self.height, timestamp))

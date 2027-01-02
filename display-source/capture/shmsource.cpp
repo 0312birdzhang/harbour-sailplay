@@ -8,6 +8,7 @@
 #include <cstring>
 #include <fcntl.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 #include <chrono>
@@ -53,13 +54,20 @@ bool ShmFrameSource::start(int fps, const FrameCallback &cb)
                 return;
             }
             ShmHeader hdr;
-            if (read(fd, &hdr, sizeof(hdr)) != sizeof(hdr)
-                    || hdr.magic != kMagic || hdr.width == 0 || hdr.height == 0) {
+            struct stat st;
+            if (fstat(fd, &st) < 0 || read(fd, &hdr, sizeof(hdr)) != sizeof(hdr)
+                    || hdr.magic != kMagic || hdr.width == 0 || hdr.height == 0
+                    || hdr.width > 7680 || hdr.height > 4320) {
                 close(fd);
                 usleep(200000);
                 continue;
             }
             const size_t frameBytes = (size_t)hdr.width * hdr.height * 4;
+            if ((uint64_t)st.st_size < sizeof(ShmHeader) + frameBytes) {
+                close(fd);
+                usleep(200000);
+                continue;
+            }
             auto *shm = static_cast<const uint8_t *>(
                 mmap(nullptr, sizeof(ShmHeader) + frameBytes, PROT_READ,
                      MAP_SHARED, fd, 0));

@@ -263,11 +263,26 @@ qulonglong SailplaySession::callContent(const QString &member, const QVariantLis
 
 qulonglong SailplaySession::browseContent(const QString &id, uint offset, uint limit)
 {
+    if (!m_capabilities.contains(QStringLiteral("content-reply"))) {
+        QVariantMap params;
+        params.insert(QStringLiteral("id"), id);
+        params.insert(QStringLiteral("offset"), offset);
+        params.insert(QStringLiteral("limit"), limit);
+        return invoke(QStringLiteral("content.browse"), params);
+    }
     return callContent(QStringLiteral("Browse"), QVariantList() << id << offset << limit);
 }
 
 qulonglong SailplaySession::searchContent(const QString &id, const QString &query, uint offset, uint limit)
 {
+    if (!m_capabilities.contains(QStringLiteral("content-reply"))) {
+        QVariantMap params;
+        params.insert(QStringLiteral("id"), id);
+        params.insert(QStringLiteral("query"), query);
+        params.insert(QStringLiteral("offset"), offset);
+        params.insert(QStringLiteral("limit"), limit);
+        return invoke(QStringLiteral("content.search"), params);
+    }
     return callContent(QStringLiteral("Search"), QVariantList() << id << query << offset << limit);
 }
 

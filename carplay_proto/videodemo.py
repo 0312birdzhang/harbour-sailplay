@@ -83,15 +83,36 @@ def close_session_resources(resources):
             print('MEDIA teardown failed resource={} error={!r}'.format(name, error), flush=True)
 
 
+def is_idr_nal(nal, codec='h264'):
+    if not nal:
+        return False
+    if codec == 'hevc':
+        kind = (nal[0] >> 1) & 0x3F
+        return 16 <= kind <= 21
+    return (nal[0] & 31) == 5
+
+
+def is_param_set_nal(nal, codec='h264'):
+    if not nal:
+        return False
+    if codec == 'hevc':
+        kind = (nal[0] >> 1) & 0x3F
+        return kind in (32, 33, 34)
+    return (nal[0] & 31) in (7, 8)
+
+
 class ScreenEncoder:
-    def __init__(self, shared, stream_id, packet_profile='ios', epoch_offset_secs=0, encryption='chacha'):
+    def __init__(self, shared, stream_id, packet_profile='ios', epoch_offset_secs=0, encryption='chacha', codec='h264'):
         if packet_profile not in ('ios', 'legacy'):
             raise ValueError('unknown screen packet profile')
         if encryption not in ('chacha', 'aes-ctr'):
             raise ValueError('unknown screen encryption mode')
+        if codec not in ('h264', 'hevc'):
+            raise ValueError('unknown video codec')
         self.packet_profile = packet_profile
         self.epoch_offset_secs = epoch_offset_secs
         self.encryption = encryption
+        self.codec = codec
         self.counter = 0
         if encryption == 'aes-ctr':
             import hashlib
@@ -147,9 +168,9 @@ class ScreenEncoder:
 
     def frame(self, nals, timestamp_ns, width, height, strip_inline_param_sets=False):
         if strip_inline_param_sets:
-            nals = [n for n in nals if n and (n[0] & 31) not in (7, 8)]
+            nals = [n for n in nals if n and not is_param_set_nal(n, self.codec)]
         body = b''.join(struct.pack('>I',len(n))+n for n in nals)
-        idr = any(n and (n[0] & 31) == 5 for n in nals)
+        idr = any(is_idr_nal(n, self.codec) for n in nals)
         if self.encryption == 'aes-ctr':
             header = self._header(len(body),0,timestamp_ns,width,height,idr)
             encrypted = self._aes_encryptor.update(body)
@@ -841,14 +862,17 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
                 call_audio.start()
         packet_profile = screen_packet_profile(info)
         print('Screen packet profile={}'.format(packet_profile),flush=True)
-        encoder = ScreenEncoder(shared,stream_id,packet_profile,epoch_offset_secs=epoch_offset_secs)
+        video_codec = getattr(pipeline, 'codec', 'h264') if live else 'h264'
+        if video_codec not in ('h264', 'hevc'):
+            video_codec = 'h264'
+        encoder = ScreenEncoder(shared,stream_id,packet_profile,epoch_offset_secs=epoch_offset_secs,codec=video_codec)
         if live:
             from .screenstream import ScreenStream
             screen=ScreenStream(client,address,interface,shared,display,video,stream_id,width,height,
                                 request_keyframe=pipeline.request_keyframe,packet_profile=packet_profile,
                                 resume_record=not marelli_carline(info),
                                 keepalive_stats=bool(info.get('keepAliveSendStatsAsBody')),fps=fps,
-                                epoch_offset_secs=epoch_offset_secs)
+                                epoch_offset_secs=epoch_offset_secs,codec=video_codec)
             feedback=ScreenFeedback(client,commands,modes,resume,screen,resource_changed,audio,duck,mode_lock,mode_revision,
                                     reopen_audio=marelli_carline(info))
         if live:
@@ -925,6 +949,8 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             audio_prep_thread.join()
         close_session_resources((
             ('vehicle_theme', vehicle_theme),
+            ('feedback', feedback),
+            ('events', events),
             ('iap_tunnel', iap_tunnel),
             ('media', media),
             ('power', power),
@@ -932,11 +958,9 @@ def run_demo(client,address,interface,shared,setup_info,info,path=None,seconds=1
             ('mobile_data', mobile_data),
             ('audio', audio),
             ('ended_audio', ended_audio),
-            ('feedback', feedback),
             ('udp_keepalive', udp_keepalive),
             ('screen', screen),
             ('commands', commands),
-            ('events', events),
             ('pipeline', pipeline),
             ('video', video),
             ('touch', touch),
