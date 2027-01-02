@@ -43,7 +43,7 @@ void SailplayRenderer::readCommands()
         const bool active = command == "active";
         if (active == m_active) continue;
         m_active = active;
-        if (isReady()) setActive(active);
+        if (ready()) setActive(active);
         emit activeChanged();
     }
 }

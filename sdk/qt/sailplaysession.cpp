@@ -263,7 +263,7 @@ qulonglong SailplaySession::callContent(const QString &member, const QVariantLis
 
 qulonglong SailplaySession::browseContent(const QString &id, uint offset, uint limit)
 {
-    if (!m_capabilities.contains(QStringLiteral("content-reply"))) {
+    if (!supportsContentReply()) {
         QVariantMap params;
         params.insert(QStringLiteral("id"), id);
         params.insert(QStringLiteral("offset"), offset);
@@ -275,7 +275,7 @@ qulonglong SailplaySession::browseContent(const QString &id, uint offset, uint l
 
 qulonglong SailplaySession::searchContent(const QString &id, const QString &query, uint offset, uint limit)
 {
-    if (!m_capabilities.contains(QStringLiteral("content-reply"))) {
+    if (!supportsContentReply()) {
         QVariantMap params;
         params.insert(QStringLiteral("id"), id);
         params.insert(QStringLiteral("query"), query);
