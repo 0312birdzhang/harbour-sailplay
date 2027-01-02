@@ -781,11 +781,28 @@ public:
         return qMax(0.55, qMin(qMin(hasPhys ? (ppi / 160.0) : fallback, maxLogical), 2.0));
     }
 
-    void loadSafeArea()
+    void loadSafeArea(bool force = true)
     {
-        QSettings caps(QStringLiteral("/run/sailplay-display.ini"), QSettings::IniFormat);
-        QSettings user(QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini"), QSettings::IniFormat);
-        QSettings proj(QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini"), QSettings::IniFormat);
+        const QString capsPath = QStringLiteral("/run/sailplay-display.ini");
+        const QString userPath = QDir::homePath() + QStringLiteral("/.config/sailplay/display.ini");
+        const QString projPath = QDir::homePath() + QStringLiteral("/.config/sailplay/projection.ini");
+        auto fileMtime = [](const QString &p) -> qint64 {
+            struct stat st;
+            if (::stat(p.toLocal8Bit().constData(), &st) != 0) return -1;
+            return static_cast<qint64>(st.st_mtime) * 1000000000LL + static_cast<qint64>(st.st_mtim.tv_nsec);
+        };
+        const qint64 mCaps = fileMtime(capsPath);
+        const qint64 mUser = fileMtime(userPath);
+        const qint64 mProj = fileMtime(projPath);
+        if (!force && mCaps == m_capsMtime && mUser == m_userMtime && mProj == m_projMtime)
+            return;
+        m_capsMtime = mCaps;
+        m_userMtime = mUser;
+        m_projMtime = mProj;
+
+        QSettings caps(capsPath, QSettings::IniFormat);
+        QSettings user(userPath, QSettings::IniFormat);
+        QSettings proj(projPath, QSettings::IniFormat);
         caps.sync();
         proj.sync();
         const int nativeW = caps.value(QStringLiteral("Display/width"), 0).toInt();
@@ -1329,7 +1346,7 @@ public:
 
     void pollCarlifeCmd()
     {
-        loadSafeArea();
+        loadSafeArea(false);
         // A sandboxed client can map before its supervisor publishes the
         // PID/start-time marker. Resolve that identity before app switching.
         bool identityChanged = false;
@@ -1629,6 +1646,7 @@ private:
     int m_contentW = 0, m_contentH = 0;
     double m_dashboardSplitRatio = 0.65;
     bool m_dashboardMapOnRight = false;
+    qint64 m_capsMtime = -2, m_userMtime = -2, m_projMtime = -2;
     QPointer<QWaylandSurfaceItem> m_shellItem;
     QQuickItem *m_contentRoot = nullptr;
     QVector<ContentWin> m_content;
